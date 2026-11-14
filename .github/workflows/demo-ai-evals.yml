@@ -7,6 +7,8 @@ on:
       - 'shared/state-local/**'
       - 'samples/maui-emergency/**'
       - 'scripts/smoke-demo-ai.mjs'
+      - 'scripts/smoke-workbench-analytics.mjs'
+      - 'scripts/test/state-local-workbench-analytics.test.mjs'
       - 'scripts/build-gallery.mjs'
       - 'scripts/lib/browser-lane.mjs'
       - 'config/state-local-display.v1.json'
@@ -40,6 +42,10 @@ jobs:
           node scripts/build-gallery.mjs --check
       - name: Compare demo answers with displayed records
         run: npm run test:demo-ai:browser
+      - name: Compare workbench analytics with chart and export rows
+        run: |
+          node --test scripts/test/state-local-workbench-analytics.test.mjs
+          node scripts/smoke-workbench-analytics.mjs
       - name: Save answer comparison results
         if: always()
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7

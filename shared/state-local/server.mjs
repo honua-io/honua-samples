@@ -56,6 +56,7 @@ export function deployedOrigin(origin) {
 }
 
 export const PAGE_PLACEHOLDERS = Object.freeze({
+  '{{STATE_LOCAL_SERVER}}': stateLocalServer,
   '{{STATE_LOCAL_BASEMAP}}': stateLocalBasemap,
   '{{STATE_LOCAL_ISLAND_DATA}}': stateLocalIslandData,
 });

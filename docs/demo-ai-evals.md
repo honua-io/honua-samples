@@ -3,7 +3,7 @@
 Run `npm ci`, `npx playwright install chromium`,
 `node scripts/state-local/build-display-site.mjs`,
 `node scripts/build-gallery.mjs --check`, then
-`npm run test:demo-ai:browser`.
+`npm run test:demo-ai:browser` and `node scripts/smoke-workbench-analytics.mjs`.
 
 The **Demo AI answers** workflow runs this comparison for relevant pull requests,
 on trunk, and nightly. It saves `artifacts/demo-ai-evals/results.json` and a
@@ -31,6 +31,7 @@ cloud-native files lead; compatibility protocols are identified as such.
 | Emergency situation report | Open shelter count, occupied/total capacity and percentage agree with shelter rows; closed-road count agrees with the road list. Resource and critical counts agree with map markers; facility names and exposure counts agree with the table; balancing percentages and free spaces agree with shelter rows. |
 | Emergency public notice | Explicit exercise notice; no real alert is asserted. |
 | Emergency mobile notice and nearest shelter | Practice notice and straight-line disclaimer; open shelter count agrees with the exercise records and nearest shelter agrees with the first distance-sorted row. |
+| Workbench recorded server analytics | Signed-out desktop/mobile clustering and zoning overlap counts agree across chart, table and exports; GeoJSON preserves server footprint geometry and recording provenance. H3 failure preserves the labelled prior result. Charts use the manual chart controls; live AI chart generation remains unavailable. |
 | Workbench local natural-language parser | Acreage-query count agrees across chips, table, explanation and generated plan; removing a clause updates all four; unsupported requests show no fabricated result. |
 
 Facility geometry and triage proximity/duplicate analysis are calculated from

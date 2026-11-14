@@ -17,6 +17,9 @@ export async function buildApprovedDemos({ root, output, lock }) {
   execFileSync('python3', [path.join(root, 'scripts/state-local/approved/build.py'), directory, built,
     ...pages.map(([file]) => file)], { stdio: 'inherit', env: { ...process.env, HONUA_ISLAND_DATA: path.join(output, 'data/island'),
       HONUA_ISLAND_POINT_LAYERS: islandPointLayers.join(','), HONUA_PAGE_PLACEHOLDERS: JSON.stringify(PAGE_PLACEHOLDERS) } });
+  await mkdir(path.join(output, 'workbench'), { recursive: true });
+  await cp(path.join(root, 'shared/state-local/analytics-recordings'), path.join(output, 'workbench/analytics-recordings'), { recursive: true });
+  await cp(path.join(root, 'shared/state-local/workbench-analytics.mjs'), path.join(output, 'workbench/analytics.mjs'));
   for (const [file, route] of pages) {
     await mkdir(path.join(output, route), { recursive: true });
     await cp(path.join(built, file), path.join(output, route, 'index.html'));

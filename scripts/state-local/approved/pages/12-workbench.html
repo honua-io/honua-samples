@@ -214,6 +214,17 @@
       <label class="ovl"><input type="checkbox" data-ovl="zoning,zoning-line">County zoning</label>
       <label class="ovl"><input type="checkbox" data-ovl="sma-line">Special Management Area</label>
     </section>
+    <section class="sec">
+      <details id="liveAnalysis"><summary>Live server analysis</summary>
+        <p class="muted">Real Maui building footprints: © OpenStreetMap contributors, Overture Maps Foundation (2026-05-20.0, <a href="https://opendatacommons.org/licenses/odbl/1-0/">ODbL</a>). Zoning: County of Maui Planning; Hawaii Statewide GIS. Clustering and zoning overlap cover 20.88–20.89°N, 156.48–156.47°W; DBSCAN uses 100 m / 3 points. H3 queries the collection at resolution 8.</p>
+        <label for="analysisMode">Result source</label>
+        <select id="analysisMode" class="full"><option value="live">Live server</option><option value="recorded">Recorded real result</option></select>
+        <label for="analysisOperation">Operation</label>
+        <select id="analysisOperation" class="full"><option value="clusters">Building clusters</option><option value="join">Buildings by zoning overlap</option><option value="h3">H3 building density</option></select>
+        <button id="analysisRun" class="btn sm primary" type="button">Run analysis</button>
+        <p id="analysisStatus" role="status">No analysis run. Server failures are shown without substitute data.</p>
+      </details>
+    </section>
     <section class="sec" aria-labelledby="fH">
       <h2 id="fH">Filter <span class="ct" id="fCount"></span></h2>
       <div style="margin-top:4px"><span class="sdk">QueryBuilder · createFilterRegistry</span> <span class="sdk gap">Gap: filter-builder control</span></div>
@@ -319,7 +330,8 @@
 
 {{DATA land,roads,contours,streams,waterbodies,zoning,dfirm,tsunami,sma,parcels,zone_names,cp_names,demo.requests}}
 {{MAPJS}}
-<script>
+<script type="module">
+import { mountAnalytics, analysisGeoJSON } from "./analytics.mjs";
 (() => {
   const ZN = HD.zone_names, CPN = HD.cp_names;
   const GROUP = { res: "Residential", bus: "Business", ind: "Industrial", ag: "Agriculture", pub: "Public", park: "Park", pd: "Project district", other: "Other" };
@@ -438,14 +450,14 @@
     document.getElementById("charts").innerHTML = S.charts.map((c, idx) => `<div class="chart" data-ci="${idx}"><div class="chart-h"><h3>${escapeHtml(chartTitle(c, L))}</h3><span class="sub">${c.agent ? "added by agent" : ""}</span><span class="x"><span class="sdk">${c.t === "scatter" ? "chartWidgetToVegaLiteSpec (point)" : c.t === "hist" ? "showHistogram · range-brush" : c.t === "time" ? "time-series · temporal-brush" : "&lt;honua-chart kind=bar&gt;"}</span><button class="iconbtn" type="button" aria-label="Remove chart" data-cx="${idx}"><svg class="ico"><use href="#i-x"/></svg></button></span></div><div class="cbody"></div></div>`).join("");
     S.charts.forEach((c, idx) => drawChart(c, document.querySelector(`[data-ci="${idx}"] .cbody`), L));
   }
-  function chartTitle(c, L) { return c.t === "bar" ? `${S.layer === "parcels" ? "Parcels" : "Requests"} by ${LABEL(L, c.f).toLowerCase()}` : c.t === "hist" ? `${LABEL(L, c.f)} distribution` : c.t === "time" ? "Requests per week" : `${LABEL(L, c.f)} vs ${LABEL(L, c.g).toLowerCase()}`; }
+  function chartTitle(c, L) { return c.t === "bar" ? `${L.sum} by ${LABEL(L, c.f).toLowerCase()}` : c.t === "hist" ? `${LABEL(L, c.f)} distribution` : c.t === "time" ? "Requests per week" : `${LABEL(L, c.f)} vs ${LABEL(L, c.g).toLowerCase()}`; }
   const key = (c) => c.t + ":" + c.f;
   function drawChart(c, el, L) {
     const rows = filtered(c.t === "scatter" ? "scatter:" + c.f : key(c)), all = L.rows;
     const color = L.color;
     if (c.t === "bar") {
-      const cnt = {}, tot = {}; rows.forEach((r) => (cnt[r[c.f]] = (cnt[r[c.f]] || 0) + 1)); all.forEach((r) => (tot[r[c.f]] = (tot[r[c.f]] || 0) + 1));
-      const cats = Object.keys(tot).sort((a, b) => tot[b] - tot[a]).slice(0, 7); const max = Math.max(1, ...cats.map((k) => tot[k]));
+      const cnt = Object.create(null), tot = Object.create(null); rows.forEach((r) => (cnt[r[c.f]] = (cnt[r[c.f]] || 0) + 1)); all.forEach((r) => (tot[r[c.f]] = (tot[r[c.f]] || 0) + 1));
+      const cats = Object.keys(tot).sort((a, b) => tot[b] - tot[a]).slice(0, S.layer === "analysis" ? undefined : 7); const max = Math.max(1, ...cats.map((k) => tot[k]));
       const act = S.chartF[key(c)]; const rowH = 24;
       el.innerHTML = `<svg viewBox="0 0 ${W} ${cats.length * rowH}" role="img" aria-label="${escapeHtml(chartTitle(c, L))}">` + cats.map((k, i) => { const on = !act || act.v.includes(k); const wAll = (tot[k] / max) * 170, w = ((cnt[k] || 0) / max) * 170; return `<g class="bar" data-cat="${encodeURIComponent(k)}" transform="translate(0 ${i * rowH})"><title>${escapeHtml(k)}: ${cnt[k] || 0}</title><text x="0" y="15" style="fill:var(--c-text-2);font-size:12px">${escapeHtml(k.length > 22 ? k.slice(0, 21) + "…" : k)}</text><rect x="140" y="5" width="${wAll}" height="14" rx="3" style="fill:var(--c-surface-2)"/><rect x="140" y="5" width="${Math.max(w, 0)}" height="14" rx="3" style="fill:${on ? color : "var(--c-surface-3)"}"/><text x="${140 + Math.max(wAll, w) + 6}" y="16" style="font-size:11.5px">${(cnt[k] || 0).toLocaleString()}</text></g>`; }).join("") + "</svg>";
       el.querySelectorAll(".bar").forEach((g) => g.addEventListener("click", (e) => { const k = decodeURIComponent(g.dataset.cat); const cur = S.chartF[key(c)]; let v = cur ? [...cur.v] : []; if (e.shiftKey || e.metaKey) v = v.includes(k) ? v.filter((x) => x !== k) : [...v, k]; else v = cur && cur.v.length === 1 && cur.v[0] === k ? [] : [k]; if (v.length) S.chartF[key(c)] = { f: c.f, op: "in", v }; else delete S.chartF[key(c)]; refresh(); }));
@@ -485,22 +497,26 @@
   const reqFC = () => ({ type: "FeatureCollection", features: filtered().map((r) => ({ type: "Feature", id: r._i, properties: { id: r.id, sel: S.sel.has(r.id) ? 1 : 0 }, geometry: { type: "Point", coordinates: r.c } })) });
   function renderMap(rows) {
     if (!map || !map.getSource("reqs")) return;
-    const isP = S.layer === "parcels";
+    const isP = S.layer === "parcels", isA = S.layer === "analysis";
     const is3d = document.getElementById("v3d").getAttribute("aria-pressed") === "true";
     ["parcels-fill", "parcels-line"].forEach((l) => map.setLayoutProperty(l, "visibility", isP ? "visible" : "none"));
     map.setLayoutProperty("pf-hit", "visibility", isP && !is3d ? "visible" : "none");
     map.setLayoutProperty("p3d", "visibility", isP && is3d ? "visible" : "none");
-    ["reqs", "reqs-sel"].forEach((l) => map.setLayoutProperty(l, "visibility", isP ? "none" : "visible"));
+    ["reqs", "reqs-sel"].forEach((l) => map.setLayoutProperty(l, "visibility", S.layer === "requests" ? "visible" : "none"));
+    ["analysis-fill", "analysis-line"].forEach(l => map.setLayoutProperty(l, "visibility", isA ? "visible" : "none"));
+    map.setLayoutProperty("parcels-sel", "visibility", isP ? "visible" : "none");
     if (isP) {
       const ids = rows.map((r) => r.id); const all = ids.length === PARCELS.length;
       map.setFilter("pf-hit", all ? null : ["in", ["get", "id"], ["literal", ids]]);
       map.setFilter("p3d", all ? null : ["in", ["get", "id"], ["literal", ids]]);
       map.setFilter("parcels-sel", ["in", ["get", "id"], ["literal", [...S.sel]]]);
-    } else map.getSource("reqs").setData(reqFC());
+    } else if (isA) map.getSource("analysis").setData(analysisGeoJSON(rows));
+    else map.getSource("reqs").setData(reqFC());
     document.getElementById("nShown").textContent = rows.length.toLocaleString();
     document.getElementById("nOf").textContent = `of ${LAYERS[S.layer].rows.length.toLocaleString()} ${LAYERS[S.layer].sum}`;
   }
   function selectionLayers() {
+    if (S.layer === "analysis") return ["analysis-fill"];
     if (S.layer !== "parcels") return ["reqs"];
     return document.getElementById("v3d").getAttribute("aria-pressed") === "true" ? ["p3d"] : ["pf-hit"];
   }
@@ -519,6 +535,9 @@
     m.setPaintProperty("parcels-sel", "line-width", 3);
     m.setFilter("parcels-sel", ["in", ["get", "id"], ["literal", []]]);
     m.addLayer({ id: "p3d", type: "fill-extrusion", source: "parcels", layout: { visibility: "none" }, paint: { "fill-extrusion-color": HM.cssVar("--viz-seq-2"), "fill-extrusion-height": ["*", ["sqrt", ["get", "bldg"]], 0.012], "fill-extrusion-opacity": 0.75 } });
+    HM.add(m, "analysis", { type: "FeatureCollection", features: [] });
+    m.addLayer({ id: "analysis-fill", type: "fill", source: "analysis", layout: { visibility: "none" }, paint: { "fill-color": HM.cssVar("--viz-1"), "fill-opacity": 0.6 } });
+    m.addLayer({ id: "analysis-line", type: "line", source: "analysis", layout: { visibility: "none" }, paint: { "line-color": HM.cssVar("--map-select-line"), "line-width": 1 } });
     HM.add(m, "reqs", reqFC());
     m.addLayer({ id: "reqs", type: "circle", source: "reqs", layout: { visibility: "none" }, paint: { "circle-radius": ["interpolate", ["linear"], ["zoom"], 12, 3, 16, 6], "circle-color": HM.cssVar("--viz-2"), "circle-stroke-color": HM.cssVar("--map-pin-ring"), "circle-stroke-width": 1, "circle-opacity": 0.85 } });
     m.addLayer({ id: "reqs-sel", type: "circle", source: "reqs", filter: ["==", ["get", "sel"], 1], layout: { visibility: "none" }, paint: { "circle-radius": 9, "circle-color": "rgba(0,0,0,0)", "circle-stroke-color": HM.cssVar("--map-select-line"), "circle-stroke-width": 3 } });
@@ -602,6 +621,22 @@
   }
   document.getElementById("basemap").addEventListener("change", applyBasemap);
   document.addEventListener("honua:theme", () => { applyBasemap(); renderCharts(); renderLayers(); });
+  mountAnalytics({ server: "{{STATE_LOCAL_SERVER}}", loaded: ({ rows, receipt, operation }) => {
+    lastPlan = null; proposal = null;
+    HIST.length = 0; updUndo();
+    document.getElementById("nlqOut").hidden = true;
+    document.getElementById("nlqExp").hidden = true;
+    LAYERS.analysis = { name: operation === "clusters" ? "Building clusters" : "Building zoning overlap",
+      meta: `${rows.length} · ${receipt.mode === "live" ? "live server" : "recorded real result"} · ${receipt.retrieved_at}`, color: HM.cssVar("--viz-1"), rows, idField: "id", sum: "Buildings",
+      cols: [["id", "Building ID"], ["group", "Analysis group"], ["result_mode", "Result mode"], ["data_origin", "Data origin"], ["source_collection", "Source collection"], ["operation", "Operation"], ["retrieved_at", "Retrieved at"], ["request", "Request"], ["attribution", "Attribution"], ["license_url", "Licence"]],
+      cat: ["group"], num: [], time: null, charts: [] };
+    if (!CATALOG.some(c => c[0] === "analysis")) CATALOG.unshift(["analysis", 1]);
+    S.spatial = null; S.selOnly = false;
+    document.getElementById("selOnly").setAttribute("aria-pressed", "false");
+    setLayer("analysis");
+    document.getElementById("cType").value = "bar"; fillChartFields();
+    map.fitBounds([[-156.48, 20.88], [-156.47, 20.89]]);
+  } });
   // ---- layer switch ----
   function setLayer(l) {
     S.layer = l; S.attr = []; S.chartF = {}; S.time = null; S.sel.clear(); S.sort = null; S.tq = ""; document.getElementById("tq").value = "";
@@ -693,6 +728,7 @@
   let lastPlan = null, proposal = null, lastQ = "";
   function hashPlan(p) { let h = 2166136261; const str = JSON.stringify([p.layer, p.clauses, p.time, p.group]); for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0).toString(16).padStart(8, "0"); }
   function runNL(text) {
+    if (S.layer === "analysis") { const notice = document.getElementById("nlqMiss"); notice.hidden = false; notice.textContent = "Live AI chart generation is unavailable. Use Add chart by analysis group; the chart counts the result rows."; return; }
     const plan = parseNL(text);
     const miss = document.getElementById("nlqMiss");
     if (!plan.ok) {
@@ -779,8 +815,9 @@
   // ---- export / share / sdk ----
   function download(name, text, type) { const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([text], { type })); a.download = name; document.body.appendChild(a); a.click(); a.remove(); }
   document.getElementById("expCsv").addEventListener("click", () => { const L = LAYERS[S.layer], rows = filtered(); const esc = (v) => /[",\n]/.test(String(v)) ? `"${String(v).replace(/"/g, '""')}"` : v; download(`maui-${S.layer}.csv`, [L.cols.map((c) => c[1]).join(","), ...rows.map((r) => L.cols.map((c) => esc(r[c[0]])).join(","))].join("\n"), "text/csv"); });
-  document.getElementById("expGj").addEventListener("click", () => { const L = LAYERS[S.layer], rows = filtered(); const byId = new Map(parcelsFC.features.map((f) => [f.properties.id, f.geometry])); download(`maui-${S.layer}.geojson`, JSON.stringify({ type: "FeatureCollection", features: rows.map((r) => { const { c, _i, ...props } = r; return { type: "Feature", properties: props, geometry: S.layer === "parcels" ? byId.get(r.id) : { type: "Point", coordinates: c } }; }) }), "application/geo+json"); });
+  document.getElementById("expGj").addEventListener("click", () => { const L = LAYERS[S.layer], rows = filtered(); const byId = new Map(parcelsFC.features.map((f) => [f.properties.id, f.geometry])); download(`maui-${S.layer}.geojson`, JSON.stringify({ type: "FeatureCollection", features: rows.map((r) => { const { c, _i, _geometry, ...props } = r; return { type: "Feature", properties: props, geometry: _geometry || (S.layer === "parcels" ? byId.get(r.id) : { type: "Point", coordinates: c }) }; }) }), "application/geo+json"); });
   function openShare() {
+    if (S.layer === "analysis") { document.getElementById("analysisStatus").textContent = "Live analysis is not saved in a share link. Export CSV or GeoJSON with the request and retrieval time."; return; }
     const view = { center: map.getCenter().toArray(), zoom: map.getZoom(), pitch: map.getPitch(), bearing: map.getBearing() };
     const state = { ...snap(), view, sort: S.sort, tq: S.tq, selOnly: S.selOnly, is3d: document.getElementById("v3d").getAttribute("aria-pressed") === "true" }; delete state.plan; delete state.prop;
     const url = new URL(location.href); url.searchParams.delete("s"); url.hash = new URLSearchParams({ s: JSON.stringify(state) }).toString();

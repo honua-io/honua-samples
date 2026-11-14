@@ -70,6 +70,7 @@ def build(name):
     island = read(os.path.join(SHARED, "island-map.js"))
     for placeholder, value in json.loads(os.environ["HONUA_PAGE_PLACEHOLDERS"]).items():
         island = island.replace(placeholder, value)
+        src = src.replace(placeholder, value)
     if "{{STATE_LOCAL_" in island:
         raise ValueError("An unknown {{STATE_LOCAL_*}} placeholder remains in island-map.js")
     kit = "<script>" + island + "\n" + read(os.path.join(SHARED, "honua-map.js")) + "</script>"

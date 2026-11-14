@@ -248,3 +248,29 @@ physical table and service first. Never retry from a fresh artifact directory.
 Activation first checks every layer receipt, then enables anonymous reads and
 verifies public metadata. Rollback disables only verified owned layers; it does
 not delete tables or alter unrelated publications. Keep failed-run artifacts too.
+
+## Workbench server-analytics recordings
+
+The workbench optionally queries the public demo server's `maui-buildings`
+collection for a fixed Wailuku envelope (-156.48, 20.88, -156.47, 20.89),
+using DBSCAN (100 metres, minimum three points) or intersection with zoning
+layer 2. Both recorded responses contain 948 building footprints. Grouping
+counts each building once; overlapping zoning labels form a sorted combined
+category, rather than adding a building to several bars.
+
+Building geometry is Overture Maps Foundation release 2026-05-20.0, as
+identified by the live collection metadata: © OpenStreetMap contributors,
+Overture Maps Foundation, [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/).
+See [Overture attribution](https://docs.overturemaps.org/attribution/).
+This is a separate source from the State GIS public-domain layers above.
+Zoning remains County of Maui Planning / Hawaii Statewide GIS. Attribution,
+licence, operation, request, retrieval time and live/recorded mode survive
+CSV and GeoJSON exports.
+
+`shared/state-local/analytics-recordings/*.json` contains the real server
+responses with unused building attributes and zoning fields removed; each
+receipt names the omitted fields and hashes the original response. No height
+attributes are used. Recorded results require an explicit source selection;
+a live failure never falls back silently. H3 currently returns HTTP 501 for
+this collection, and no verified recording is supplied. Manual chart creation
+is available; live AI chart generation is unavailable.
