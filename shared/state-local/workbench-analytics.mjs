@@ -1,4 +1,5 @@
 const attribution = '© OpenStreetMap contributors, Overture Maps Foundation; release 2026-05-20.0; ODbL-1.0';
+const zoningAttribution = 'County of Maui Planning / Hawaii Statewide GIS; public domain';
 const envelope = { xmin: -156.48, ymin: 20.88, xmax: -156.47, ymax: 20.89, spatialReference: { wkid: 4326 } };
 const filter = { geometry: envelope, geometryType: 'esriGeometryEnvelope', inSR: 4326, spatialRel: 'esriSpatialRelIntersects' };
 export const ANALYSES = Object.freeze({
@@ -52,7 +53,9 @@ export function normalizeAnalysis({ data, operation, receipt }) {
       if (!group) throw new Error('Missing zoning description');
     }
     return { id, group, data_origin: receipt.mode === 'recorded_real_result' ? 'recorded_real_result' : 'live_server', source_collection: 'maui-buildings', operation,
-      attribution, license_url: 'https://opendatacommons.org/licenses/odbl/1-0/',
+      attribution: operation === 'join' ? `${attribution}; zoning: ${zoningAttribution}` : attribution,
+      ...(operation === 'join' ? { join_source_collection: 'maui-zoning (layer 2)', join_attribution: zoningAttribution, join_source_url: 'https://geoportal.hawaii.gov/', join_license: 'Public domain' } : {}),
+      license_url: 'https://opendatacommons.org/licenses/odbl/1-0/',
       retrieved_at: receipt.retrieved_at, result_mode: receipt.mode ?? 'live', request: JSON.stringify(receipt.request),
       c: center(feature.geometry), _geometry: feature.geometry };
   });

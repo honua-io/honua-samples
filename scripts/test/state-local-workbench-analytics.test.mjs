@@ -21,6 +21,11 @@ test('zoning groups count buildings once, independently of join match order', as
   const { data } = await recording('join');
   const rows = normalizeAnalysis({ data, operation: 'join', receipt });
   assert.equal(rows.length, 948);
+  const properties = analysisGeoJSON(rows).features[0].properties;
+  assert.match(properties.attribution, /County of Maui Planning/);
+  assert.match(properties.join_attribution, /Hawaii Statewide GIS/);
+  assert.equal(properties.join_license, 'Public domain');
+  assert.equal(properties.join_source_collection, 'maui-zoning (layer 2)');
   const positive = data.features.find(feature => feature.properties.matchCount > 0);
   positive.properties.zone_dist = ['Zoning B', 'Zoning A', 'Zoning B'];
   assert.equal(normalizeAnalysis({ data: { ...data, features: [positive], numberReturned: 1 }, operation: 'join', receipt })[0].group, 'Zoning A + Zoning B');

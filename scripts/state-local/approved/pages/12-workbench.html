@@ -628,10 +628,10 @@ import { mountAnalytics, analysisGeoJSON } from "./analytics.mjs";
     document.getElementById("nlqExp").hidden = true;
     LAYERS.analysis = { name: operation === "clusters" ? "Building clusters" : "Building zoning overlap",
       meta: `${rows.length} · ${receipt.mode === "live" ? "live server" : "recorded real result"} · ${receipt.retrieved_at}`, color: HM.cssVar("--viz-1"), rows, idField: "id", sum: "Buildings",
-      cols: [["id", "Building ID"], ["group", "Analysis group"], ["result_mode", "Result mode"], ["data_origin", "Data origin"], ["source_collection", "Source collection"], ["operation", "Operation"], ["retrieved_at", "Retrieved at"], ["request", "Request"], ["attribution", "Attribution"], ["license_url", "Licence"]],
+      cols: [["id", "Building ID"], ["group", "Analysis group"], ["result_mode", "Result mode"], ["data_origin", "Data origin"], ["source_collection", "Source collection"], ["operation", "Operation"], ["retrieved_at", "Retrieved at"], ["request", "Request"], ["attribution", "Attribution"], ["license_url", "Licence"], ...(operation === "join" ? [["join_source_collection", "Join collection"], ["join_attribution", "Join attribution"], ["join_source_url", "Join source"], ["join_license", "Join licence"]] : [])],
       cat: ["group"], num: [], time: null, charts: [] };
     if (!CATALOG.some(c => c[0] === "analysis")) CATALOG.unshift(["analysis", 1]);
-    S.spatial = null; S.selOnly = false;
+    S.spatial = null; setMode("select"); S.selOnly = false;
     document.getElementById("selOnly").setAttribute("aria-pressed", "false");
     setLayer("analysis");
     document.getElementById("cType").value = "bar"; fillChartFields();

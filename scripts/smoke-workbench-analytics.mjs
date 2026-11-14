@@ -22,7 +22,11 @@ async function checkClusters(page) {
   await expect(page.locator('#nShown')).not.toBeEmpty();
   await page.locator('#liveAnalysis summary').click();
   await page.locator('#analysisMode').selectOption('recorded');
+  await page.locator('#spView').click();
+  await page.locator('[data-mode=draw]').click();
   await page.locator('#analysisRun').click();
+  await expect(page.locator('[data-mode=select]')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('#hint')).toHaveAttribute('data-on', 'false');
   await expect(page.locator('#analysisStatus')).toContainText('RECORDED REAL RESULT · 948');
   await expect(page.locator('#nShown')).toHaveText('948');
   await page.locator('#cAdd').click();
@@ -46,6 +50,10 @@ async function checkJoin(page) {
   await page.locator('#analysisRun').click();
   await expect(page.locator('#nShown')).toHaveText('948');
   await expect(page.locator('#selOnly')).toHaveAttribute('aria-pressed', 'false');
+  assert.ok((await downloadText(page, '#expCsv')).includes('County of Maui Planning / Hawaii Statewide GIS'));
+  const properties = JSON.parse(await downloadText(page, '#expGj')).features[0].properties;
+  assert.equal(properties.join_license, 'Public domain');
+  assert.match(properties.join_attribution, /County of Maui Planning/);
   await page.locator('#cAdd').click();
   const titles = await page.locator('.chart .bar title').allTextContents();
   assert.equal(titles.reduce((sum, title) => sum + Number(title.split(': ').at(-1)), 0), 948);
