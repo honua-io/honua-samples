@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 import { sampleAppPath } from './lib/sample-app-url.mjs';
+import { renderGalleryCardActions } from './lib/gallery-card-actions.mjs';
 // Builds the static samples.honua.io gallery into site/ (honua-io/honua-samples#3).
 //
 // DECISION (owner, 2026-07-17, on #3): samples.honua.io is the single
@@ -899,7 +900,7 @@ function renderIndexPage({ taskGroups, cards, keyByKey, generatedAt, sourceCommi
 </section>
 <section id="journeys" class="starter-section" aria-labelledby="journeys-heading">
   <div class="section-heading"><div><p class="eyebrow">Use-case journeys</p><h2 id="journeys-heading">Start with a county job.</h2></div><p>Each journey is a complete county workflow on Maui data.</p></div>
-  <div class="starter-grid">${STATE_LOCAL_JOURNEYS.map(renderJourneyCard).join("\n")}</div>
+  <div class="starter-grid">${STATE_LOCAL_JOURNEYS.map((journey, index) => renderJourneyCard(journey, index, sourceCommit)).join("\n")}</div>
 </section>
 <section id="build" class="catalog-section" aria-labelledby="build-heading">
   <div class="catalog-heading"><div><p class="eyebrow">Build it yourself</p><h2 id="build-heading">Code samples by task.</h2></div><div class="catalog-search"><label for="filter-search">Search samples</label><input id="filter-search" type="search" placeholder="Try: OGC, tiles, geoprocessing..." autocomplete="off" /><kbd>/</kbd></div></div>
@@ -929,12 +930,18 @@ function renderIndexPage({ taskGroups, cards, keyByKey, generatedAt, sourceCommi
   });
 }
 
-function renderJourneyCard(journey, index) {
-  return `<a class="starter-card" href="${escapeAttr(journey.path)}">
+function renderJourneyCard(journey, index, sourceCommit) {
+  const sourcePath = journey.path.includes('/emergency/')
+    ? 'samples/maui-emergency/approved' : 'scripts/state-local';
+  const actions = renderGalleryCardActions({
+    openUrl: journey.path,
+    codeUrl: `https://github.com/${OWN_REPO}/tree/${sourceCommit}/${sourcePath}`,
+  });
+  return `<article class="starter-card">
   <span class="starter-number">${String(index + 1).padStart(2, "0")}</span><span class="starter-eyebrow">${escapeHtml(journey.eyebrow)}</span>
-  <h3>${escapeHtml(journey.title)}</h3><p>${escapeHtml(journey.summary)}</p>
-  <span class="starter-meta">Maui County <b>Open journey &rarr;</b></span>
-</a>`;
+  <h3><a href="${escapeAttr(journey.path)}">${escapeHtml(journey.title)}</a></h3><p>${escapeHtml(journey.summary)}</p>
+  <div class="card-actions">${actions}</div>
+</article>`;
 }
 
 function renderFilterPanel(cards, keyByKey) {
@@ -1024,9 +1031,13 @@ function renderCard(card) {
     : card.track
       ? escapeHtml(card.track)
       : "SDK example";
-  const actions = card.contentKind === "project"
-    ? `<a class="card-open" href="${card.githubUrl}" target="_blank" rel="noopener noreferrer">${card.kind === "job" ? "Open governed project contract" : "Open project source"} &nearr;</a><a href="${card.detailPath}">Project overview &rarr;</a>`
-    : `<a class="card-open" href="${card.detailPath}">${runnable ? "Run and view code" : "View code"} &rarr;</a><a href="${card.githubUrl}" target="_blank" rel="noopener noreferrer">GitHub &nearr;</a>`;
+  const actions = renderGalleryCardActions({
+    openUrl: runnable ? card.detailPath : null,
+    codeUrl: card.githubUrl,
+    openUnavailableReason: card.kind === "job"
+      ? "This project is a workflow contract. Open its overview for setup instructions."
+      : null,
+  });
   return `<article class="card${runnable ? " has-runnable" : ""}" data-id="${escapeAttr(card.id)}" data-content-kind="${escapeAttr(card.contentKind)}" data-source="${escapeAttr(card.sourceRepo)}" data-job-page="${card.kind === "job" ? "yes" : "no"}"${evidenceScope} data-sdks="${dataSdks}" data-edition="${escapeAttr(card.edition)}" data-runnable="${runnable ? "yes" : "no"}" data-capabilities="${dataCaps}" data-search="${escapeAttr(`${contentKind.label} ${card.title} ${card.summary} ${card.id} ${card.capabilities.join(" ")} ${card.protocols.join(" ")} ${(card.searchAliases ?? []).join(" ")}`)}">
   <div class="card-topline"><span class="content-kind-label kind-${escapeAttr(card.contentKind)}">${escapeHtml(contentKind.singular)}</span><span class="learning-meta">${learningMeta}</span></div>
   <h3><a href="${card.detailPath}">${escapeHtml(card.title)}</a></h3>

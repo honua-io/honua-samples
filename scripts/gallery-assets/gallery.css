@@ -35,6 +35,8 @@ main { position:relative; z-index:1; max-width:92rem; margin:0 auto; padding:0 3
 .starter-eyebrow { color:var(--green); font-size:10px; font-weight:700; letter-spacing:.08em; text-transform:uppercase; }
 .starter-card h3 { align-self:end; margin:45px 0 10px; font-size:29px; font-weight:500; letter-spacing:-.035em; line-height:1.03; }
 .starter-card p { margin:0; color:var(--muted); font-size:13px; line-height:1.5; }
+.starter-card h3 a { color:inherit; text-decoration:none; }
+.starter-card .card-actions { grid-column:2; margin:24px 0 0; padding:14px 0 0; align-self:end; }
 .starter-meta { align-self:end; margin-top:24px; color:var(--muted); font-size:11px; }
 .starter-meta b { float:right; color:var(--red); }
 .catalog-section { scroll-margin-top:20px; padding-top:78px; border-top:1px solid var(--line); }
@@ -207,3 +209,8 @@ main>h1 { max-width:900px; margin:20px 0; font-size:clamp(42px,6vw,76px); font-w
 
 /* The property shell keeps a 920px minimum in content-sized frames. */
 .embed-panel[data-own-app="county-parcel-viewer"] iframe { height: max(100vh, 920px); }
+
+.card-actions { flex-wrap:wrap; align-items:start; font-size:12px; }
+.card-actions a { min-height:24px; }
+.action-unavailable { display:flex; flex-direction:column; gap:4px; color:var(--muted); }
+.action-unavailable small { max-width:30ch; font-size:11px; line-height:1.5; }

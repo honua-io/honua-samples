@@ -6,6 +6,8 @@ import { createServer } from "node:http";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
+import { assertGalleryCardActions } from "./lib/gallery-card-actions.mjs";
+
 import { chromium } from "@playwright/test";
 import { DESKTOP_VIEWPORT, MOBILE_VIEWPORT, resultTimeoutMs, viewportFailure, visibleViewportRatio } from "./lib/gallery-visual-contract.mjs";
 import { SDK_PRODUCER_LOCK } from "./lib/sdk-producer-lock.mjs";
@@ -39,6 +41,21 @@ const mediaTypes = new Map([
   [".wasm", "application/wasm"],
   [".webp", "image/webp"],
 ]);
+
+async function smokeGalleryActions(browser, origin) {
+  const page = await browser.newPage();
+  try {
+    for (const viewport of [DESKTOP_VIEWPORT, MOBILE_VIEWPORT]) {
+      await page.setViewportSize(viewport);
+      await page.goto(origin, { waitUntil: "domcontentloaded" });
+      await assertGalleryCardActions(page);
+      const fits = await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth);
+      if (!fits) throw new Error(`Gallery actions overflow at ${viewport.width}px`);
+    }
+  } finally {
+    await page.close();
+  }
+}
 
 async function main() {
   let bundleState;
@@ -103,6 +120,7 @@ async function main() {
     const origin = `http://127.0.0.1:${address.port}`;
 
     browser = await chromium.launch({ headless: true });
+    await smokeGalleryActions(browser, origin);
     for (const sample of published) results.push(await smokeSample(browser, origin, sample));
     for (const app of ownApps) results.push(await smokeOwnApp(browser, origin, app));
   } finally {

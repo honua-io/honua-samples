@@ -309,6 +309,15 @@ internal capability metadata.
 
 Published at [samples.honua.io](https://samples.honua.io) -- **the single canonical Honua
 sample gallery** (decided on [honua-io/honua-samples#3](https://github.com/honua-io/honua-samples/issues/3)).
+Each gallery card offers **Open it**, **Build in app builder**, and **View code**.
+Unavailable actions show their reason beside the label. The gallery currently has
+no app-builder import contract, so cards explain that limitation instead of
+opening an empty builder. Code links use the published sample's immutable source
+revision; samples without a bound revision explain why source is unavailable.
+The published-gallery browser smoke checks this contract at desktop and mobile
+widths. Nightly consumers can reuse `assertGalleryCardActions(page)` from
+`scripts/lib/gallery-card-actions.mjs` and the `data-gallery-action` markers.
+
 Every deploy runs `node scripts/build-gallery.mjs`, which renders `site/` fresh
 from **two inputs**:
 
