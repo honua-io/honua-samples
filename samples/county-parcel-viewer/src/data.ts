@@ -194,6 +194,9 @@ export async function candidatesFor(
 export interface AddressMatch {
   readonly address: string;
   readonly lngLat: readonly [number, number];
+  readonly score: number;
+  readonly placeClass: string;
+  readonly placeType: string;
 }
 
 export class GeocoderUnavailableError extends Error {}
@@ -217,6 +220,24 @@ async function checkGeocoderProvider(config: ViewerConfig): Promise<string> {
   return provider;
 }
 
+function toAddressMatch(result: {
+  address: string;
+  longitude: number;
+  latitude: number;
+  score: number;
+  attributes: Record<string, string | null>;
+}): AddressMatch | null {
+  if (!OSM_PROVIDER.test(String(result.attributes["Provider"] ?? "nominatim"))) return null;
+  if (!Number.isFinite(result.longitude) || !Number.isFinite(result.latitude)) return null;
+  return {
+    address: result.address,
+    lngLat: [result.longitude, result.latitude],
+    score: result.score,
+    placeClass: String(result.attributes["class"] ?? ""),
+    placeType: String(result.attributes["type"] ?? ""),
+  };
+}
+
 /** Up to five address matches. Throws GeocoderUnavailableError when address search cannot run. */
 export async function geocode(config: ViewerConfig, text: string): Promise<AddressMatch[]> {
   if (OFFLINE_FIXTURE) throw new GeocoderUnavailableError("Address search is unavailable in the synthetic fixture. Use one of the three sample TMKs.");
@@ -230,10 +251,10 @@ export async function geocode(config: ViewerConfig, text: string): Promise<Addre
     const seen = new Set<string>();
     const matches: AddressMatch[] = [];
     for (const result of results) {
-      if (!OSM_PROVIDER.test(String(result.attributes["Provider"] ?? "nominatim"))) continue;
-      if (!Number.isFinite(result.longitude) || !Number.isFinite(result.latitude) || seen.has(result.address)) continue;
-      seen.add(result.address);
-      matches.push({ address: result.address, lngLat: [result.longitude, result.latitude] });
+      const match = toAddressMatch(result);
+      if (!match || seen.has(match.address)) continue;
+      seen.add(match.address);
+      matches.push(match);
     }
     return matches.slice(0, 5);
   } catch (error) {

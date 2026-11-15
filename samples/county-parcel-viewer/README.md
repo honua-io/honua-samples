@@ -112,10 +112,10 @@ The pinned SDK 0.3.2 requires explicit attribute fields for inspection and a pub
 
 ### Address search
 
-Address search uses the server's GeocodeServer (`World` locator). The page credits OpenStreetMap, so it first
-reads the locator's provider and only sends an address when the provider is Nominatim (OpenStreetMap). Any other
-provider gets "Address search is unavailable right now. Search by TMK instead." On 2026-10-28 demo.honua.io reported
-`amazon-location`, so address search on the demo stays off until its geocoder is switched to Nominatim.
+Address search uses the server's GeocodeServer (`World` locator). The page credits OpenStreetMap and sends an
+address only when the locator provider is Nominatim. A road centre line is not identified against the parcel
+layer: the page names the street and asks for a TMK or a map click. A house-number match is. Any other provider
+shows that address search is unavailable and asks for a TMK.
 
 ## Try it on your own layers
 

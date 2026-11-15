@@ -15,6 +15,7 @@ import { h, fill } from "./dom.js";
 import { planningPanel } from "./planning.js";
 import { provenancePanel } from "./provenance.js";
 
+import { geocodePlaceKind, matchedPlaceName } from "./address-precision.mjs";
 import { EXAMPLE_TMK, OFFLINE_FIXTURE, LAYER_PARAMS, type ViewerConfig, readConfig, DEFAULT_BASE_URL } from "./config.js";
 import { type AddressMatch, GeocoderUnavailableError, type Parcel, candidatesFor, geocode, parcelAtPoint, parcelById, parcelByTmk } from "./data.js";
 import { createParcelBrowser } from "./parcel-browser.js";
@@ -285,10 +286,32 @@ async function lookupAddress(text: string): Promise<void> {
     finishLookup(lookup.id, "pass", `no geocoder candidate for "${text}"`);
     return;
   }
-  if (matches.length === 1) {
-    await lookupPoint([...matches[0].lngLat] as [number, number], "address", matches[0].address);
+  const houses = matches.filter((match) => geocodePlaceKind(match) === "house");
+  if (houses.length === 0) {
+    explainUnlocatedAddress(matches);
+    finishLookup(lookup.id, "pass", `no house-number candidate for "${text}"`);
     return;
   }
+  if (houses.length === 1) {
+    await lookupPoint([...houses[0].lngLat] as [number, number], "address", houses[0].address);
+    return;
+  }
+  showAddressPicks(lookup.id, houses);
+}
+
+function explainUnlocatedAddress(matches: AddressMatch[]): void {
+  const street = matches.find((match) => geocodePlaceKind(match) === "street");
+  if (street) {
+    const name = matchedPlaceName(street.address);
+    panelProblem(`That search matched the street ${name}, not a house number. Search by TMK or click a parcel on the map.`);
+    signal({ searchState: "street" });
+    return;
+  }
+  panelProblem("That search did not match a house number. Search by TMK or click a parcel on the map.");
+  signal({ searchState: "inexact" });
+}
+
+function showAddressPicks(lookupId: number, matches: AddressMatch[]): void {
   panel.replaceChildren(
     h("p", { class: "panel-status", id: "picks-label" }, `${matches.length} addresses match. Pick one:`),
     h(
@@ -302,7 +325,7 @@ async function lookupAddress(text: string): Promise<void> {
     ),
   );
   signal({ searchState: "picks", pickCount: String(matches.length) });
-  finishLookup(lookup.id, "pass", `${matches.length} geocoder candidates`);
+  finishLookup(lookupId, "pass", `${matches.length} geocoder candidates`);
   (panel.querySelector(".picks button") as HTMLButtonElement | null)?.focus();
 }
 

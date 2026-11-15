@@ -25,6 +25,7 @@ import { BROWSER_ORIGIN_PORT, runCommand } from "../../../scripts/browser-verifi
 import { startStaticServer } from "../../../scripts/lib/browser-lane.mjs";
 
 import { buildStateLocalSite } from "../../../scripts/state-local/build-site.mjs";
+import { geocodePlaceKind } from "../src/address-precision.mjs";
 
 const SAMPLE_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const APP_PATH = "/county-parcel-viewer/app/";
@@ -40,6 +41,7 @@ const LARGE_TMK = "249002001";
 // A coastal parcel in a VE flood zone, distinct from the example parcel.
 const COASTAL_TMK = "215010777";
 const OSM_HOUSE_ADDRESS = "2145 Wells St, Wailuku, HI";
+const OSM_STREET_ADDRESS = "200 S High St, Wailuku, HI";
 
 test.describe.configure({ mode: "serial" });
 
@@ -343,6 +345,38 @@ test("a blocked clipboard shows the link selected in a read-only box", async ({ 
   await expect(page.locator("#share-url")).toBeFocused();
 });
 
+function candidatePlace(candidate) {
+  return {
+    score: Number(candidate?.score),
+    placeClass: String(candidate?.attributes?.class ?? ""),
+    placeType: String(candidate?.attributes?.type ?? ""),
+  };
+}
+
+test("a street-level geocode names the street instead of saying the parcel is missing", async ({ page }) => {
+  const metadata = await fetch(`${DATA_BASE}/rest/services/World/GeocodeServer?f=json`).then((response) => response.json());
+  const provider = String(metadata.locatorProperties?.Provider ?? "unknown");
+  test.skip(!/nominatim|openstreetmap|\bosm\b/iu.test(provider), `geocoder provider is ${provider}`);
+  await page.goto(appUrl());
+  await settled(page);
+  await page.locator("#q").fill(OSM_STREET_ADDRESS);
+  const geocodingResponse = page.waitForResponse((response) => response.url().includes("/GeocodeServer/findAddressCandidates"));
+  await page.locator("#find").click();
+  await settled(page);
+  const response = await geocodingResponse;
+  expect(response.ok()).toBe(true);
+  const body = await response.json();
+  const places = (body.candidates ?? []).map(candidatePlace);
+  expect(places.length, "street address returned a candidate").toBeGreaterThan(0);
+  const houses = places.filter((place) => geocodePlaceKind(place) === "house");
+  const streets = places.filter((place) => geocodePlaceKind(place) === "street");
+  test.skip(houses.length > 0 || streets.length === 0, `live candidates ${places.map((place) => geocodePlaceKind(place)).join(",")}`);
+  await expect(page.locator("body")).toHaveAttribute("data-search-state", "street");
+  await expect(page.locator("#panel-inner")).toContainText("not a house number");
+  await expect(page.locator("#panel-inner")).not.toContainText("No parcel at that address");
+  expect(queries((request) => request.url.startsWith(PARCELS) && request.url.includes("esriGeometryPoint"))).toEqual([]);
+});
+
 test("address search follows the server's geocoder provider", async ({ page }) => {
   const metadata = await fetch(`${DATA_BASE}/rest/services/World/GeocodeServer?f=json`).then((response) => response.json());
   const provider = String(metadata.locatorProperties?.Provider ?? "unknown");
@@ -362,8 +396,9 @@ test("address search follows the server's geocoder provider", async ({ page }) =
     const response = await geocodingResponse;
     expect(response.ok()).toBe(true);
     const body = await response.json();
-    expect(body.candidates.length).toBeGreaterThan(0);
-    await expectAddressParcel(page, body.candidates[0].location);
+    const house = (body.candidates ?? []).find((candidate) => geocodePlaceKind(candidatePlace(candidate)) === "house");
+    expect(house, "house address returned a house-number candidate").toBeTruthy();
+    await expectAddressParcel(page, house.location);
   } else {
     // The page credits OpenStreetMap; it refuses any other provider before an address is sent.
     expect(candidates).toEqual([]);
