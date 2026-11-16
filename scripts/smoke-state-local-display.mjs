@@ -148,6 +148,20 @@ try {
   assert.deepEqual(errors, []);
   console.log('PASS Property: TMK search, planning overlays, official permit search and share URL');
 
+  await page.setViewportSize({ width: 320, height: 900 });
+  await open('property');
+  await expect(page.locator('#pTitle')).toContainText('TMK');
+  await page.waitForFunction(() => HM.maps[0]?.getSource('parcels'));
+  await page.fill('#q', '(2) 3-4-039:007');
+  await page.locator('#q').press('ArrowDown');
+  await page.locator('#q').press('Enter');
+  await expect(page.locator('#pTitle')).toContainText('3-4-039:007');
+  await expect.poll(() => page.evaluate(() => HM.maps[0].isMoving())).toBe(false);
+  const camera = await page.evaluate(() => [...HM.maps[0].getCenter().toArray(), HM.maps[0].getZoom()]);
+  assert.ok(camera.every(Number.isFinite), 'Narrow property lookup keeps the camera finite');
+  assert.deepEqual(errors, []);
+  console.log('PASS Property: 320px lookup keeps finite camera coordinates');
+
   await page.setViewportSize({ width: 390, height: 844 });
   await open('property/mobile');
   await expect(page.locator('#tmk')).toContainText('3-7-004:006');
