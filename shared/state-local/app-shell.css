@@ -87,6 +87,7 @@ body.app-shell {
   .app-shell .appbar { padding-inline: 10px; gap: 8px; }
   .app-shell .appbar .appnav { display: none; }
   .app-shell .wordmark { flex: 1; }
+  .app-shell .wordmark strong { flex-shrink: 0; }
   .app-shell .wordmark small { white-space: normal; }
   .app-property .layout, .app-emergency .layout {
     grid-template-columns: minmax(0, 1fr);
