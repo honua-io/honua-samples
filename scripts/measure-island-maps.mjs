@@ -145,6 +145,9 @@ async function measureStop(page, stop) {
     return { tilesLoadedMs, blankAt1s: blankAt1s ?? [], frames, longTasks: stopLongTasks(),
       tileRequests: tileFetches.length, tileDataReadyMs: Math.max(0, ...tileFetches.map((entry) => entry.responseEnd - started)) };
   }, { destination: stop, blankCheckMs, moveDurationMs, settleTimeoutMs });
+  if (!cameraMatches(await readMapCamera(page), stop)) {
+    throw new Error(`${stop.name}: map did not reach the requested center and zoom`);
+  }
   return summarizeStop(stop.name, raw);
 }
 
@@ -168,14 +171,18 @@ async function readMapCamera(page) {
   });
 }
 
+function cameraMatches(actual, expected) {
+  return actual.center.every((coordinate, index) => Math.abs(coordinate - expected.center[index]) <= 0.002)
+    && Math.abs(actual.zoom - expected.zoom) <= 0.01;
+}
+
 async function checkHash(page) {
   const expected = await readMapCamera(page);
   if (!/[#&]map=\d+(\.\d+)?\/-?\d/.test(page.url())) throw new Error(`Map camera was not saved to the URL hash (${new URL(page.url()).hash || 'no hash'})`);
   await page.reload({ waitUntil: 'domcontentloaded', timeout: 60000 });
   await settle(page);
   const actual = await readMapCamera(page);
-  const centerChanged = actual.center.some((coordinate, index) => Math.abs(coordinate - expected.center[index]) > 0.002);
-  if (centerChanged || Math.abs(actual.zoom - expected.zoom) > 0.01) {
+  if (!cameraMatches(actual, expected)) {
     throw new Error('Reload did not restore the shared map extent');
   }
   return new URL(page.url()).hash;
