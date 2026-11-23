@@ -187,6 +187,12 @@ async function serveLocalBasemap(page, hits) {
   });
 }
 
+function checkHardwareRenderer(renderer) {
+  if (!renderer || /swiftshader|llvmpipe|softpipe|lavapipe|software|basic render driver/i.test(renderer)) {
+    throw new Error(`Hardware WebGL required; detected ${renderer || 'no unmasked renderer'}`);
+  }
+}
+
 async function measureMap(page, route) {
   const response = await page.goto(`${baseUrl}/state-local/${route}/`, { waitUntil: 'domcontentloaded' });
   if (!response?.ok()) throw new Error(`Route not built or not served (HTTP ${response?.status()})`);
@@ -194,8 +200,12 @@ async function measureMap(page, route) {
   const firstView = await page.evaluate(() => {
     const gl = window.__mainMap().painter.context.gl;
     const info = gl.getExtension('WEBGL_debug_renderer_info');
-    return { ms: performance.now(), renderer: info ? gl.getParameter(info.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER) };
+    return {
+      ms: performance.now(),
+      renderer: info ? gl.getParameter(info.UNMASKED_RENDERER_WEBGL) : null,
+    };
   });
+  if (glMode === 'hardware') checkHardwareRenderer(firstView.renderer);
   const measurements = [];
   for (const stop of stops) measurements.push(await measureStop(page, stop));
   await page.screenshot({ path: path.join(output, `${route}-island.png`) });
@@ -274,14 +284,13 @@ try {
     console.log(JSON.stringify(results.at(-1)));
   }
   const renderers = [...new Set(results.map((result) => result.renderer).filter(Boolean))];
-  const report = { measuredAt: new Date().toISOString(), renderer: renderers.join(', ') || glMode,
+  const report = { measuredAt: new Date().toISOString(), renderer: renderers.join(', ') || 'unavailable',
     network: describeNetwork(), targets,
     note: 'One browser context per route. "First view" runs from navigation start to the opening view fully loaded (the cold-cache'
       + ' number); the stops then reuse that context, and Kahului starts next to the opening view. Stop times include the'
       + ` ${moveDurationMs} ms camera animation. "Blank at ${blankCheckMs / 1000} s" may count a still-loading retained`
       + ' parent alongside its empty child, and treats a tile with one loaded child as covered, so it can over-count and'
-      + ' can miss a tile only partly drawn by its children. Software GL (SwiftShader) times are an upper bound for a'
-      + ' machine with a GPU.',
+      + ' can miss a tile only partly drawn by its children. Hardware acceptance requires measurements from an actual GPU.',
     results };
   await writeFile(path.join(output, 'report.json'), JSON.stringify(report, null, 2));
   await writeFile(path.join(output, 'report.md'), markdown(report));
