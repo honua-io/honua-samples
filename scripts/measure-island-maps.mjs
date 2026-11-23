@@ -155,7 +155,7 @@ function summarizeStop(name, raw) {
     return round(sorted[Math.min(sorted.length - 1, Math.floor(sorted.length * fraction))] ?? 0);
   };
   return { name, tileRequests: raw.tileRequests, tileDataReadyMs: round(raw.tileDataReadyMs),
-    tilesLoadedMs: round(raw.tilesLoadedMs), blankTilesAt1s: raw.blankAt1s.length, blankTileSample: raw.blankAt1s.slice(0, 5),
+    tilesLoadedMs: raw.tilesLoadedMs, blankTilesAt1s: raw.blankAt1s.length, blankTileSample: raw.blankAt1s.slice(0, 5),
     animationFrames: raw.frames.moving.length, animationP95FrameMs: percentile(raw.frames.moving, 0.95),
     maxFrameMs: percentile(raw.frames.all, 1),
     stalls: raw.longTasks.filter((duration) => duration > targets.mainThreadStallMs).map(round) };
