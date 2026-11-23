@@ -161,13 +161,21 @@ function summarizeStop(name, raw) {
     stalls: raw.longTasks.filter((duration) => duration > targets.mainThreadStallMs).map(round) };
 }
 
+async function readMapCamera(page) {
+  return page.evaluate(() => {
+    const map = window.__mainMap();
+    return { center: map.getCenter().toArray(), zoom: map.getZoom() };
+  });
+}
+
 async function checkHash(page) {
-  const expected = await page.evaluate(() => window.__mainMap().getCenter().toArray());
+  const expected = await readMapCamera(page);
   if (!/[#&]map=\d+(\.\d+)?\/-?\d/.test(page.url())) throw new Error(`Map camera was not saved to the URL hash (${new URL(page.url()).hash || 'no hash'})`);
   await page.reload({ waitUntil: 'domcontentloaded', timeout: 60000 });
   await settle(page);
-  const actual = await page.evaluate(() => window.__mainMap().getCenter().toArray());
-  if (actual.some((coordinate, index) => Math.abs(coordinate - expected[index]) > 0.002)) {
+  const actual = await readMapCamera(page);
+  const centerChanged = actual.center.some((coordinate, index) => Math.abs(coordinate - expected.center[index]) > 0.002);
+  if (centerChanged || Math.abs(actual.zoom - expected.zoom) > 0.01) {
     throw new Error('Reload did not restore the shared map extent');
   }
   return new URL(page.url()).hash;
