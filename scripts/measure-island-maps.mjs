@@ -131,13 +131,15 @@ async function measureStop(page, stop) {
     const started = performance.now();
     let blankAt1s = null;
     map.easeTo({ center: destination.center, zoom: destination.zoom, duration: moveDurationMs });
-    while (map.isMoving() || !map.areTilesLoaded() || performance.now() - started < moveDurationMs + 50) {
-      const elapsed = performance.now() - started;
+    let elapsed;
+    while (true) {
+      elapsed = performance.now() - started;
       if (blankAt1s === null && elapsed >= blankCheckMs) blankAt1s = window.__blankTiles(map);
+      if (!map.isMoving() && map.areTilesLoaded() && elapsed >= moveDurationMs + 50) break;
       if (elapsed > settleTimeoutMs) throw new Error(`${destination.name}: tiles did not settle within ${settleTimeoutMs} ms`);
       await new Promise((resolve) => setTimeout(resolve, 20));
     }
-    const tilesLoadedMs = performance.now() - started;
+    const tilesLoadedMs = elapsed;
     await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
     frames.running = false;
     const tileFetches = performance.getEntriesByType('resource')
