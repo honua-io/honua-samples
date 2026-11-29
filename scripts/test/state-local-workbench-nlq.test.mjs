@@ -78,6 +78,7 @@ test('every built-in workbench preset and suggestion parses completely with no i
   const validExtras = [
     'Show parcels over 0.25 acres',
     'parcels over 0.5 acres inside the SMA',
+    'parcels over 0.5 acres in the floodplain',
     'open potholes in District 3 in the last 30 days',
     'parcels zoned residential',
     'parcels zoned R-1',

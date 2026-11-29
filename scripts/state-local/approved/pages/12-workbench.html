@@ -763,7 +763,7 @@
     else if ((m = take(/\b(outside|out of|not in)\s*(the\s*)?(fema\s*)?(flood\s*(zones?|plain|hazard area)?|sfha)\b/))) add("flood", "=", "X", m[0].trim(), "outside FEMA flood zones (Zone X)");
     else if ((m = take(/\b(in|within)?\s*(the\s*)?(fema\s*)?(flood\s*)?(zones?\s*)(ae\s*or\s*ve|ve\s*or\s*ae)\b/))) add("flood", "in", ["AE", "VE"], m[0].trim(), "in FEMA flood zone AE or VE");
     else if ((m = take(/\b(in|within)?\s*(the\s*)?(fema\s*)?(flood\s*)?(zone\s*)(ae|ve)\b/))) { const z = m[6].toUpperCase(); add("flood", "=", z, m[0].trim(), `in FEMA flood zone ${z}`); }
-    else if ((m = take(/\b(inside|in|within)\s+(?:the\s+)?(?:fema\s+)?(?:flood(?:\s+(?:zones?|plain|hazard area))?|sfha)\b(?!\s+(?:zones?\s+)?(?:x|d|b|c|a|ao|ah)\b)/))) add("flood", "in", FLOOD_SFHA, m[0].trim(), "inside the FEMA special flood hazard area");
+    else if ((m = take(/\b(inside|in|within)\s+(?:the\s+)?(?:fema\s+)?(?:floodplain|flood(?:\s+(?:zones?|plain|hazard area))?|sfha)\b(?!\s+(?:zones?\s+)?(?:x|d|b|c|a|ao|ah)\b)/))) add("flood", "in", FLOOD_SFHA, m[0].trim(), "inside the FEMA special flood hazard area");
     else if ((m = take(/\b(zone\s*)?(ae|ve|coastal high hazard)\b/))) { const z = /ae/.test(m[2]) ? "AE" : "VE"; add("flood", "=", z, m[0].trim(), `in FEMA flood zone ${z}`); }
     if ((m = take(/\b(in|within)?\s*(the\s*)?(3\.2\s*ft\s*)?(sea-level rise|slr)(\s*zones?)?\b/))) add("slr", "=", "Yes", m[0].trim(), "in 3.2 ft sea-level rise exposure area");
     if ((m = take(/\b(outside|not in)\s*(the\s*)?(sma|special management area)\b/))) add("sma", "=", "Outside", m[0].trim(), "outside the Special Management Area");
@@ -818,9 +818,9 @@
   }
   const NL_SEP = "\x1f";
   const PREVIEW_CAPABILITIES = "attribute, hazard-zone (flood, tsunami, sea-level rise, SMA), date, and grouping filters on parcels, 311 requests, and bridges";
-  const FRAMING_ONLY = /^(?:show(?:\s+me)?|find|list|which|what|all|the|a|an|high-value|parcels?|lots?|properties|property|311|service|requests?|reports?|bridges?|nbi|fema|and|or|with|of|in|on|at|to|for|that|are|is|have|has|me|by|\s)+$/i;
-  const EDGE_START = /^(?:(?:show(?:\s+me)?|find|list|which|what|all|high-value|parcels?|lots?|properties|property|311|service|requests?|reports?|bridges?|nbi|fema|and|or|that|are|is|were|was|me)\b\s*)+/i;
-  const EDGE_END = /(?:\s*\b(?:and|or|that|are|is|were|was|with|in|of|the|a|an|parcels?|lots?|properties|requests?|bridges?))+$/i;
+  const FRAMING_WORDS = new Set(["show", "me", "find", "list", "which", "what", "all", "the", "a", "an", "high-value", "parcel", "parcels", "lot", "lots", "property", "properties", "311", "service", "request", "requests", "report", "reports", "bridge", "bridges", "nbi", "fema", "and", "or", "with", "of", "in", "on", "at", "to", "for", "that", "are", "is", "have", "has", "by"]);
+  const EDGE_START_WORDS = new Set(["show", "me", "find", "list", "which", "what", "all", "high-value", "parcel", "parcels", "lot", "lots", "property", "properties", "311", "service", "request", "requests", "report", "reports", "bridge", "bridges", "nbi", "fema", "and", "or", "that", "are", "is", "were", "was"]);
+  const EDGE_END_WORDS = new Set(["and", "or", "that", "are", "is", "were", "was", "with", "in", "of", "the", "a", "an", "parcel", "parcels", "lot", "lots", "property", "properties", "request", "requests", "bridge", "bridges"]);
   const escapeRegex = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   function parseGroupBy(ctx) {
     for (const [phrase, field] of FIELD_WORDS[ctx.plan.layer]) {
@@ -832,13 +832,23 @@
       return;
     }
   }
+  const EDGE_PUNCT = new Set([".", ",", "?", "!"]);
+  function trimEdgePunct(word) {
+    let start = 0, end = word.length;
+    while (start < end && EDGE_PUNCT.has(word[start])) start++;
+    while (end > start && EDGE_PUNCT.has(word[end - 1])) end--;
+    return word.slice(start, end);
+  }
   function extractUnhandled(remaining) {
     const parts = [];
     for (const segment of remaining.split(NL_SEP)) {
-      const trimmed = segment.replace(/^[\s.,?!]+|[\s.,?!]+$/g, "").replace(/\s+/g, " ");
-      if (!trimmed || FRAMING_ONLY.test(trimmed)) continue;
-      const cleaned = trimmed.replace(EDGE_START, "").replace(EDGE_END, "").trim();
-      if (cleaned && !FRAMING_ONLY.test(cleaned)) parts.push(cleaned);
+      const words = segment.trim().split(/\s+/).map(trimEdgePunct).filter(Boolean);
+      if (!words.length || words.every((w) => FRAMING_WORDS.has(w))) continue;
+      let start = 0, end = words.length;
+      while (start < end && EDGE_START_WORDS.has(words[start])) start++;
+      while (end > start && EDGE_END_WORDS.has(words[end - 1])) end--;
+      const slice = words.slice(start, end);
+      if (slice.length && !slice.every((w) => FRAMING_WORDS.has(w))) parts.push(slice.join(" "));
     }
     return [...new Set(parts)];
   }
