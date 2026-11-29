@@ -5,7 +5,7 @@ import path from "node:path";
 import test from "node:test";
 import {
   DEFAULT_NPM_REGISTRY,
-  registryPackageUrlPattern,
+  matchesRegistryPackageUrl,
   registryReceipt,
   resolveNpmRegistryPrefix,
   resolveSdkVersion,
@@ -90,8 +90,12 @@ test("registryReceipt enforces configured registry prefix and sha512 integrity",
 
   assert.equal(registryReceipt(lockWithGuard, "@honua/sdk-js", guardEnv).version, "0.5.2");
   assert.equal(registryReceipt(lockWithGuard, "create-honua-app", guardEnv).version, "0.2.6");
-  assert.match(lockWithGuard.packages["node_modules/@honua/sdk-js"].resolved, registryPackageUrlPattern("@honua/sdk-js", guardEnv));
-  assert.match(lockWithGuard.packages["node_modules/create-honua-app"].resolved, registryPackageUrlPattern("create-honua-app", guardEnv));
+  assert.equal(matchesRegistryPackageUrl(lockWithGuard.packages["node_modules/@honua/sdk-js"].resolved, "@honua/sdk-js", guardEnv), true);
+  assert.equal(matchesRegistryPackageUrl(lockWithGuard.packages["node_modules/create-honua-app"].resolved, "create-honua-app", guardEnv), true);
+  assert.equal(
+    matchesRegistryPackageUrl("https://registry.npmjs.org/@honua/sdk-js/-/../../other/evil.tgz", "@honua/sdk-js", {}),
+    false,
+  );
 
   assert.throws(() => registryReceipt(lockWithGuard, "@honua/sdk-js", {}), /did not resolve from the configured npm registry/);
   assert.throws(

@@ -6,10 +6,6 @@ export const DEFAULT_NPM_REGISTRY = "https://registry.npmjs.org/";
 const EXACT_SEMVER = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/;
 const SHA512_INTEGRITY = /^sha512-/;
 
-function escapeRegex(value) {
-  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-}
-
 /**
  * Resolves the configured npm registry origin and base path with a trailing
  * slash, stripping credentials, query strings, and fragments.
@@ -43,17 +39,21 @@ export function allowedNpmRegistryPrefixes(env = process.env) {
   return configured === DEFAULT_NPM_REGISTRY ? [DEFAULT_NPM_REGISTRY] : [configured, DEFAULT_NPM_REGISTRY];
 }
 
-export function registryPackageUrlPattern(packageName, env = process.env) {
-  const prefixes = allowedNpmRegistryPrefixes(env).map(escapeRegex);
-  const originGroup = prefixes.length === 1 ? prefixes[0] : `(?:${prefixes.join("|")})`;
-  return new RegExp(`^${originGroup}${escapeRegex(packageName)}/-/`);
+export function matchesRegistryPackageUrl(resolved, packageName, env = process.env) {
+  if (typeof resolved !== "string") return false;
+  let normalized;
+  try {
+    normalized = new URL(resolved).href;
+  } catch {
+    return false;
+  }
+  return allowedNpmRegistryPrefixes(env).some((prefix) => normalized.startsWith(`${prefix}${packageName}/-/`));
 }
 
 export function registryReceipt(lock, name, env = process.env) {
   const entry = lock.packages?.[`node_modules/${name}`];
   if (!entry) throw new Error(`${name} is not in the lockfile`);
-  const pattern = registryPackageUrlPattern(name, env);
-  if (!pattern.test(entry.resolved ?? "") || !SHA512_INTEGRITY.test(entry.integrity ?? "")) {
+  if (!matchesRegistryPackageUrl(entry.resolved, name, env) || !SHA512_INTEGRITY.test(entry.integrity ?? "")) {
     throw new Error(
       `${name} did not resolve from the configured npm registry with a sha512 integrity hash (resolved=${entry.resolved})`,
     );

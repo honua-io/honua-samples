@@ -27,7 +27,7 @@ import {
   seedFeatureService,
   startVitePreview,
 } from "./harness.mjs";
-import { registryPackageUrlPattern } from "./registry.mjs";
+import { matchesRegistryPackageUrl } from "./registry.mjs";
 
 /** Max per-channel difference still counted as "the basemap background". */
 const BACKGROUND_TOLERANCE = 6;
@@ -77,8 +77,14 @@ function defineTests(template) {
       body: JSON.stringify(app.receipt, null, 2),
       contentType: "application/json",
     });
-    expect(app.receipt.createHonuaApp.resolved).toMatch(registryPackageUrlPattern("create-honua-app"));
-    expect(app.receipt.sdk.resolved).toMatch(registryPackageUrlPattern("@honua/sdk-js"));
+    expect(
+      matchesRegistryPackageUrl(app.receipt.createHonuaApp.resolved, "create-honua-app"),
+      `unexpected create-honua-app resolved URL: ${app.receipt.createHonuaApp.resolved}`,
+    ).toBe(true);
+    expect(
+      matchesRegistryPackageUrl(app.receipt.sdk.resolved, "@honua/sdk-js"),
+      `unexpected @honua/sdk-js resolved URL: ${app.receipt.sdk.resolved}`,
+    ).toBe(true);
     expect(app.receipt.sdk.integrity).toMatch(/^sha512-/);
   });
 
