@@ -781,9 +781,9 @@
     const zg = take(/\b(?:(?:zoned|zoning)(?:\s+is)?\s+)?(residential|business|commercial|industrial|agriculture|ag|public|park)(?:\s+(?:zoning|zoned|parcels?))?\b/);
     if (zg) { const v = { commercial: "Business", ag: "Agriculture" }[zg[1]] || zg[1][0].toUpperCase() + zg[1].slice(1); add("zgroup", "=", v, zg[0].trim(), `zone group is ${v}`); }
     if (/\b(histogram|distribution)\b/.test(ctx.t())) {
-      const mh = take(/\b(histogram|distribution)\s*(?:of\s*)?(land|building|acres?)?\s*(value)?\b/);
+      const mh = take(/\b(?:(?:(land|building|bldg)(?:\s+value)?|(acres?|acreage))\s+)?(histogram|distribution)(?:\s+(?:of\s+)?(?:(land|building|bldg)(?:\s+value)?|(acres?|acreage)))?\b/);
       plan.chartKind = "hist";
-      plan.group = /build/.test(mh[0]) ? "bldg" : /acre/.test(mh[0]) ? "acres" : "land";
+      plan.group = /build|bldg/.test(mh[0]) ? "bldg" : /acre/.test(mh[0]) ? "acres" : "land";
       plan.read.push([mh[0].trim(), `histogram of ${LABEL(LAYERS.parcels, plan.group).toLowerCase()}`]);
     }
   }

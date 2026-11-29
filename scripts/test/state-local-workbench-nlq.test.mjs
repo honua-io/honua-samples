@@ -98,6 +98,10 @@ test('every built-in workbench preset and suggestion parses completely with no i
     'parcels zoned residential',
     'parcels zoned R-1',
     'parcels over $1,000,000',
+    'parcels over 0.5 acres, acres histogram',
+    'parcels over 0.5 acres, building value histogram',
+    'parcels over 0.5 acres, histogram of acres',
+    'parcels over 0.5 acres, land value distribution',
   ];
   for (const query of [...presets, ...validExtras]) {
     const plan = harness.parse(query);
