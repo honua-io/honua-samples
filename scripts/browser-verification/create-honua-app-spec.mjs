@@ -3,8 +3,8 @@
 // `npm create honua-app` produces it from the published package, pointed at
 // the composed server:
 //
-//   1. the scaffold and the generated app's install come from the public npm
-//      registry at the pinned versions (receipt attached to the report),
+//   1. the scaffold and the generated app's install come from the configured
+//      npm registry at the pinned versions (receipt attached to the report),
 //   2. the built app connects anonymously to a FeatureServer layer seeded
 //      from the committed fixture, mounts it, and draws every fixture polygon
 //      where the fixture says it is (pixel oracle),
@@ -27,6 +27,7 @@ import {
   seedFeatureService,
   startVitePreview,
 } from "./harness.mjs";
+import { registryPackageUrlPattern } from "./registry.mjs";
 
 /** Max per-channel difference still counted as "the basemap background". */
 const BACKGROUND_TOLERANCE = 6;
@@ -76,8 +77,8 @@ function defineTests(template) {
       body: JSON.stringify(app.receipt, null, 2),
       contentType: "application/json",
     });
-    expect(app.receipt.createHonuaApp.resolved).toMatch(/^https:\/\/registry\.npmjs\.org\/create-honua-app\/-\//);
-    expect(app.receipt.sdk.resolved).toMatch(/^https:\/\/registry\.npmjs\.org\/@honua\/sdk-js\/-\//);
+    expect(app.receipt.createHonuaApp.resolved).toMatch(registryPackageUrlPattern("create-honua-app"));
+    expect(app.receipt.sdk.resolved).toMatch(registryPackageUrlPattern("@honua/sdk-js"));
     expect(app.receipt.sdk.integrity).toMatch(/^sha512-/);
   });
 
