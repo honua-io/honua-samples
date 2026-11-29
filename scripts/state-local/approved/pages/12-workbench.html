@@ -790,23 +790,34 @@
   function parseBridgeClauses(ctx) {
     const { take, add } = ctx;
     let m;
-    if ((m = take(/\b(deficient|poor)\s*(or|and)\s*fair\b/))) add("rating", "in", ["Poor", "Fair"], m[0].trim(), "NBI condition rating is Poor or Fair");
-    else if ((m = take(/\b(deficient|poor)\b/))) add("rating", "=", "Poor", m[0].trim(), "NBI condition rating is Poor");
-    else if ((m = take(/\bfair\b/))) add("rating", "=", "Fair", m[0].trim(), "NBI condition rating is Fair");
-    else if ((m = take(/\bgood\b/))) add("rating", "=", "Good", m[0].trim(), "NBI condition rating is Good");
-    if ((m = take(/\b(built\s*)?(before|pre|under|<)\s*(\d{4})\b/))) add("built", "<", m[3], m[0].trim(), `built before ${m[3]}`);
-    else if ((m = take(/\b(built\s*)?(after|since|over|>)\s*(\d{4})\b/))) add("built", ">", m[3], m[0].trim(), `built after ${m[3]}`);
-    if ((m = take(/\b(sufficiency|rating|condition|nbi)\s*(under|below|<)\s*(\d)\b/))) add("low", "<", m[3], m[0].trim(), `lowest NBI rating under ${m[3]}`);
-    if ((m = take(/\b(adt|traffic)\s*(over|above|>)\s*(\d+)\b/))) add("adt", ">", m[3], m[0].trim(), `daily traffic over ${m[3]}`);
+    if ((m = take(/\b(deficient|poor)\s+(?:or|and)\s+fair(?:\s+condition)?\b/))) add("rating", "in", ["Poor", "Fair"], m[0].trim(), "NBI condition rating is Poor or Fair");
+    else if ((m = take(/\b(deficient|poor)(?:\s+condition)?\b/))) add("rating", "=", "Poor", m[0].trim(), "NBI condition rating is Poor");
+    else if ((m = take(/\bfair(?:\s+condition)?\b/))) add("rating", "=", "Fair", m[0].trim(), "NBI condition rating is Fair");
+    else if ((m = take(/\bgood(?:\s+condition)?\b/))) add("rating", "=", "Good", m[0].trim(), "NBI condition rating is Good");
+    if ((m = take(/\b(?:daily\s+)?(adt|traffic)\s*(over|above|>)\s*(\d+)\b/))) add("adt", ">", m[3], m[0].trim(), `daily traffic over ${m[3]}`);
+    if ((m = take(/\b(built\s+)?(before|pre|under|<)\s*(\d{4})\b/))) add("built", "<", m[3], m[0].trim(), `built before ${m[3]}`);
+    else if ((m = take(/\b(built\s+)?(after|since|over|>)\s*(\d{4})\b/))) add("built", ">", m[3], m[0].trim(), `built after ${m[3]}`);
+    if ((m = take(/\b(?:lowest\s+)?(?:nbi\s+)?(?:sufficiency|rating|condition|nbi)(?:\s+rating)?\s*(under|below|<)\s*(\d)\b/))) add("low", "<", m[2], m[0].trim(), `lowest NBI rating under ${m[2]}`);
   }
   function parseRequestClauses(ctx) {
     const { take, add, plan } = ctx;
     let m;
-    const TYPES = [["drain|flood(ing)?|ponding", "Drainage / flooding"], ["pothole", "Pothole"], ["streetlight|light out", "Streetlight out"], ["dumping", "Illegal dumping"], ["abandoned|vehicle", "Abandoned vehicle"], ["sidewalk", "Sidewalk damage"], ["tree|vegetation", "Tree / vegetation"], ["graffiti", "Graffiti"], ["trash|pickup", "Missed trash pickup"], ["signal", "Traffic signal"]];
+    const TYPES = [
+      ["drain(?:age)?(?:(?:\\s+(?:and|or)\\s+|\\s*/\\s*)flood(?:ing)?)?|flood(?:ing)?|ponding", "Drainage / flooding"],
+      ["potholes?", "Pothole"],
+      ["street\\s*lights?(?:\\s+out)?|lights?\\s+out", "Streetlight out"],
+      ["(?:illegal\\s+)?dumping", "Illegal dumping"],
+      ["abandoned(?:\\s+vehicles?)?|vehicles?", "Abandoned vehicle"],
+      ["sidewalks?(?:\\s+damage)?", "Sidewalk damage"],
+      ["trees?(?:(?:\\s+(?:and|or)\\s+|\\s*/\\s*)vegetation)?|vegetation", "Tree / vegetation"],
+      ["graffiti", "Graffiti"],
+      ["(?:missed\\s+)?trash(?:\\s+pickup)?|(?:missed\\s+)?pickup", "Missed trash pickup"],
+      ["(?:traffic\\s+)?signals?", "Traffic signal"],
+    ];
     if ((m = take(/\bin\s*(the\s*)?(flood\s*or\s*tsunami|tsunami\s*or\s*flood|hazard)\s*(zones?)?\b/))) add("hazard", "≠", "None", m[0].trim(), "inside a flood or tsunami zone");
     else if ((m = take(/\bin\s*(the\s*)?tsunami\s*(evacuation\s*)?(zones?)?\b/))) add("hazard", "in", ["Tsunami zone", "Flood + tsunami"], m[0].trim(), "inside the tsunami evacuation zone");
     else if ((m = take(/\bin\s*(the\s*)?flood\s*(zones?)?\b/))) add("hazard", "in", ["Flood zone", "Flood + tsunami"], m[0].trim(), "inside a FEMA flood zone");
-    for (const [re, v] of TYPES) { const mm = take(new RegExp("\\b(" + re + ")\\w*\\b")); if (mm) { add("type", "=", v, mm[0], `type is ${v}`); break; } }
+    for (const [re, v] of TYPES) { const mm = take(new RegExp("\\b(?:" + re + ")\\b")); if (mm) { add("type", "=", v, mm[0], `type is ${v}`); break; } }
     if ((m = take(/\b(open|unresolved|outstanding)\b/))) add("status", "≠", "Closed", m[0], "status is not Closed");
     else if ((m = take(/\b(closed|resolved)\b/))) add("status", "=", "Closed", m[0], "status is Closed");
     if ((m = take(/\b(past due|overdue|missed (the )?sla|late)\b/))) add("sla", "=", "Missed", m[0], "missed its SLA");
