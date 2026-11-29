@@ -559,7 +559,7 @@ test("SHELL-01: approved landing uses safe light/dark themes at desktop and mobi
   await page.goto(new URL("/state-local/", server.url).href);
   await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("One geospatial platform for the whole county.");
-  await expect(page.locator(".journey .badge")).toHaveCount(4);
+  await expect(page.locator(".journey .badge")).toHaveCount(2);
   const light = await page.locator("body").evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--c-bg"));
   await page.getByRole("button", { name: "Switch to dark mode" }).click();
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
