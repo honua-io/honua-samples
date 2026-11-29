@@ -763,7 +763,7 @@
     else if ((m = take(/\b(outside|out of|not in)\s*(the\s*)?(fema\s*)?(flood\s*(zones?|plain|hazard area)?|sfha)\b/))) add("flood", "=", "X", m[0].trim(), "outside FEMA flood zones (Zone X)");
     else if ((m = take(/\b(in|within)?\s*(the\s*)?(fema\s*)?(flood\s*)?(zones?\s*)(ae\s*or\s*ve|ve\s*or\s*ae)\b/))) add("flood", "in", ["AE", "VE"], m[0].trim(), "in FEMA flood zone AE or VE");
     else if ((m = take(/\b(in|within)?\s*(the\s*)?(fema\s*)?(flood\s*)?(zone\s*)(ae|ve)\b/))) { const z = m[6].toUpperCase(); add("flood", "=", z, m[0].trim(), `in FEMA flood zone ${z}`); }
-    else if ((m = take(/\b(inside|in|within)\s*(the\s*)?(fema\s*)?(flood\s*(zones?|plain|hazard area)?|sfha)\b/))) add("flood", "in", FLOOD_SFHA, m[0].trim(), "inside the FEMA special flood hazard area");
+    else if ((m = take(/\b(inside|in|within)\s+(?:the\s+)?(?:fema\s+)?(?:flood(?:\s+(?:zones?|plain|hazard area))?|sfha)\b(?!\s+(?:zones?\s+)?(?:x|d|b|c|a|ao|ah)\b)/))) add("flood", "in", FLOOD_SFHA, m[0].trim(), "inside the FEMA special flood hazard area");
     else if ((m = take(/\b(zone\s*)?(ae|ve|coastal high hazard)\b/))) { const z = /ae/.test(m[2]) ? "AE" : "VE"; add("flood", "=", z, m[0].trim(), `in FEMA flood zone ${z}`); }
     if ((m = take(/\b(in|within)?\s*(the\s*)?(3\.2\s*ft\s*)?(sea-level rise|slr)(\s*zones?)?\b/))) add("slr", "=", "Yes", m[0].trim(), "in 3.2 ft sea-level rise exposure area");
     if ((m = take(/\b(outside|not in)\s*(the\s*)?(sma|special management area)\b/))) add("sma", "=", "Outside", m[0].trim(), "outside the Special Management Area");
@@ -772,9 +772,20 @@
     else if ((m = take(/\b(inside|in|within)\s*(the\s*)?tsunami( evacuation)?( zones?)?\b/))) add("tsu", "=", "Evacuation zone", m[0].trim(), "inside the tsunami evacuation zone");
     if ((m = take(/\bconservation\s*(and|or)\s*(agriculture|agricultural|ag)\b/))) add("lud", "in", ["Conservation", "Agricultural"], m[0].trim(), "State land use is Conservation or Agricultural");
     else if ((m = take(/\b(urban|agricultural|conservation|rural)\s*(state\s*)?(land use\s*)?(district|lands?)?\b(?!\s*by)/))) { const v = m[1][0].toUpperCase() + m[1].slice(1); add("lud", "=", v, m[0].trim(), `State land use district is ${v}`); }
-    if ((m = take(/\b([abmrph]{1,2})-?(\d(\.\d)?)\b/))) { const code = (m[1] + "-" + m[2]).toUpperCase(); const zn = [...new Set(PARCELS.map((r) => r.zoning))].find((z) => z.toUpperCase().startsWith(code + " ")); if (zn) add("zoning", "=", zn, m[0].trim(), `zoning is ${zn}`); else plan.ignored.push(m[0].trim()); }
-    else if ((m = take(/\b(residential|business|commercial|industrial|agriculture|ag|public|park)\s*(zoning|zoned|parcels)?\b/))) { const v = { commercial: "Business", ag: "Agriculture" }[m[1]] || m[1][0].toUpperCase() + m[1].slice(1); add("zgroup", "=", v, m[0].trim(), `zone group is ${v}`); }
-    if (/\b(histogram|distribution)\b/.test(ctx.t())) { const mh = take(/\b(histogram|distribution)\s*(of\s*)?(land|building)?\s*(value)?\b/); plan.chartKind = "hist"; plan.group = /build/.test(mh[0]) ? "bldg" : /acre/.test(ctx.t()) ? "acres" : "land"; }
+    const zm = ctx.t().match(/\b(?:(?:zoned|zoning)(?:\s+is)?\s+)?([abmrph]{1,2})-?(\d(?:\.\d)?)\b/);
+    if (zm) {
+      const code = `${zm[1]}-${zm[2]}`.toUpperCase();
+      const zn = [...new Set(PARCELS.map((r) => r.zoning))].find((z) => z.toUpperCase().startsWith(code + " "));
+      if (zn) { take(new RegExp(escapeRegex(zm[0]))); add("zoning", "=", zn, zm[0].trim(), `zoning is ${zn}`); }
+    }
+    const zg = take(/\b(?:(?:zoned|zoning)(?:\s+is)?\s+)?(residential|business|commercial|industrial|agriculture|ag|public|park)(?:\s+(?:zoning|zoned|parcels?))?\b/);
+    if (zg) { const v = { commercial: "Business", ag: "Agriculture" }[zg[1]] || zg[1][0].toUpperCase() + zg[1].slice(1); add("zgroup", "=", v, zg[0].trim(), `zone group is ${v}`); }
+    if (/\b(histogram|distribution)\b/.test(ctx.t())) {
+      const mh = take(/\b(histogram|distribution)\s*(?:of\s*)?(land|building|acres?)?\s*(value)?\b/);
+      plan.chartKind = "hist";
+      plan.group = /build/.test(mh[0]) ? "bldg" : /acre/.test(mh[0]) ? "acres" : "land";
+      plan.read.push([mh[0].trim(), `histogram of ${LABEL(LAYERS.parcels, plan.group).toLowerCase()}`]);
+    }
   }
   function parseBridgeClauses(ctx) {
     const { take, add } = ctx;
@@ -799,29 +810,55 @@
     if ((m = take(/\b(open|unresolved|outstanding)\b/))) add("status", "≠", "Closed", m[0], "status is not Closed");
     else if ((m = take(/\b(closed|resolved)\b/))) add("status", "=", "Closed", m[0], "status is Closed");
     if ((m = take(/\b(past due|overdue|missed (the )?sla|late)\b/))) add("sla", "=", "Missed", m[0], "missed its SLA");
-    if ((m = take(/\bdistrict\s*(\d)\b/))) add("district", "=", "District " + m[1], m[0], `council district ${m[1]}`);
+    if ((m = take(/\b(?:in\s+)?district\s*(\d)\b/))) add("district", "=", "District " + m[1], m[0].trim(), `council district ${m[1]}`);
     if ((m = take(/\b(in the )?last\s*(\d+)\s*(days?|weeks?|months?)\b/))) { const n = +m[2] * (/week/.test(m[3]) ? 7 : /month/.test(m[3]) ? 30 : 1); const d = new Date(new Date(NOW + "T12:00") - n * 864e5).toISOString().slice(0, 10); plan.time = [d, NOW]; plan.read.push([m[0].trim(), `opened ${d} to ${NOW}`]); }
     else if ((m = take(/\bsince\s*(january|february|march|april|may|june|july|august|september|october|november|december)\b/))) { const d = `2026-${String(MONTHS.indexOf(m[1]) + 1).padStart(2, "0")}-01`; plan.time = [d, NOW]; plan.read.push([m[0].trim(), `opened ${d} to ${NOW}`]); }
     else if ((m = take(/\bthis month\b/))) { plan.time = ["2026-11-01", NOW]; plan.read.push([m[0], "opened 2026-11-01 to today"]); }
     if ((m = take(/\b(weekly|per week|by week|over time|trend)\b/))) { plan.chartKind = "time"; plan.group = "created"; plan.read.push([m[0], "chart: requests per week"]); }
   }
+  const NL_SEP = "\x1f";
+  const PREVIEW_CAPABILITIES = "attribute, hazard-zone (flood, tsunami, sea-level rise, SMA), date, and grouping filters on parcels, 311 requests, and bridges";
+  const FRAMING_ONLY = /^(?:show(?:\s+me)?|find|list|which|what|all|the|a|an|high-value|parcels?|lots?|properties|property|311|service|requests?|reports?|bridges?|nbi|fema|and|or|with|of|in|on|at|to|for|that|are|is|have|has|me|by|\s)+$/i;
+  const EDGE_START = /^(?:(?:show(?:\s+me)?|find|list|which|what|all|high-value|parcels?|lots?|properties|property|311|service|requests?|reports?|bridges?|nbi|fema|and|or|that|are|is|were|was|me)\b\s*)+/i;
+  const EDGE_END = /(?:\s*\b(?:and|or|that|are|is|were|was|with|in|of|the|a|an|parcels?|lots?|properties|requests?|bridges?))+$/i;
+  const escapeRegex = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  function parseGroupBy(ctx) {
+    for (const [phrase, field] of FIELD_WORDS[ctx.plan.layer]) {
+      const match = ctx.take(new RegExp(`\\b(?:grouped\\s+)?by\\s+${escapeRegex(phrase)}(?:\\s+zones?)?\\b`));
+      if (!match) continue;
+      ctx.plan.group = field;
+      ctx.plan.chartKind = "bar";
+      ctx.plan.read.push([match[0].trim(), `group and chart by ${LABEL(LAYERS[ctx.plan.layer], field).toLowerCase()}`]);
+      return;
+    }
+  }
+  function extractUnhandled(remaining) {
+    const parts = [];
+    for (const segment of remaining.split(NL_SEP)) {
+      const trimmed = segment.replace(/^[\s.,?!]+|[\s.,?!]+$/g, "").replace(/\s+/g, " ");
+      if (!trimmed || FRAMING_ONLY.test(trimmed)) continue;
+      const cleaned = trimmed.replace(EDGE_START, "").replace(EDGE_END, "").trim();
+      if (cleaned && !FRAMING_ONLY.test(cleaned)) parts.push(cleaned);
+    }
+    return [...new Set(parts)];
+  }
   function parseNL(text) {
-    const raw = text.trim(); let t = " " + raw.toLowerCase().replace(/[,;]/g, " ").replace(/\s+/g, " ") + " ";
-    const take = (re) => { const m = t.match(re); if (m) t = re.global ? t.replace(re, " ") : t.replace(m[0], " "); return m; };
+    const raw = text.trim();
+    let t = " " + raw.toLowerCase().replaceAll(NL_SEP, " ").replace(/,(?!\d{3}\b)|;/g, ` ${NL_SEP} `).replace(/\s+/g, " ") + " ";
+    const take = (re) => { const m = t.match(re); if (m) t = re.global ? t.replace(re, ` ${NL_SEP} `) : t.replace(m[0], ` ${NL_SEP} `); return m; };
     const layer = /\b(bridges?|nbi|sufficiency|deficient)\b/.test(t) ? "bridges" : /\b(311|requests?|reports?|potholes?|drainage|streetlights?|dumping|graffiti|abandoned|sidewalk|trash|signals?|vehicles?)\b/.test(t) ? "requests" : "parcels";
     const plan = { text: raw, layer, clauses: [], time: null, group: null, chartKind: null, read: [], ignored: [] };
-    take(/\b(show( me)?|find|list|which|what|all|the|high-value|parcels?|lots?|properties|311|service|requests?|reports?|bridges?|nbi|fema)\b/g);
     const add = (f, op, v, phrase, words) => { plan.clauses.push({ f, op, v, nl: 1 }); plan.read.push([phrase, words]); };
     const ctx = { t: () => t, take, add, plan };
     if (layer === "parcels") parseParcelClauses(ctx);
     else if (layer === "bridges") parseBridgeClauses(ctx);
     else parseRequestClauses(ctx);
-    const mb = t.match(/\b(?:grouped\s+)?by\s+([a-z ]+?)\s*$/) || t.match(/\b(?:grouped\s+)?by\s+([a-z ]+?)\s+(?=in |with |over |under |since |outside |inside )/);
-    if (mb) { const w = mb[1].trim(); const hit = FIELD_WORDS[plan.layer].find(([k]) => w.startsWith(k) || w.includes(k)); if (hit) { take(new RegExp("\\b(?:grouped\\s+)?by\\s+" + mb[1].trim().replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "\\b")); plan.group = hit[1]; plan.chartKind = "bar"; plan.read.push(["by " + w, `group and chart by ${LABEL(LAYERS[plan.layer], hit[1]).toLowerCase()}`]); } }
+    parseGroupBy(ctx);
     if (!plan.group && /\b(land|building) value\b/.test(t) && plan.layer === "parcels") take(/\b(land|building) value\b/);
-    plan.ignored.push(...t.replace(/\b(and|or|with|of|in|on|at|a|an|to|for|that|are|is|me|than|zone|zones|by|grouped|over|under|since|ac|acres|value|built|before|after)\b/g, " ").split(/\s+/).filter((w) => w.length > 2));
+    plan.ignored.push(...extractUnhandled(t));
     plan.cites = [...new Set([CITE[plan.layer], ...plan.clauses.map((c) => CITE[c.f]).filter(Boolean), ...(plan.group && CITE[plan.group] ? [CITE[plan.group]] : [])])];
     plan.ok = plan.clauses.length > 0 || !!plan.group || !!plan.time;
+    plan.complete = plan.ok && plan.ignored.length === 0;
     return plan;
   }
   // history for Undo (the SDK's AnalyticsLinkCommit.undo() restores one commit; this keeps a stack)
@@ -838,15 +875,25 @@
   });
   let lastPlan = null, proposal = null, lastQ = "";
   function hashPlan(p) { let h = 2166136261; const str = JSON.stringify([p.layer, p.clauses, p.time, p.group]); for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0).toString(16).padStart(8, "0"); }
-  function runNL(text) {
-    const plan = parseNL(text);
+  function renderUnhandledNotice(plan) {
     const miss = document.getElementById("nlqMiss");
+    document.getElementById("nlqOut").hidden = true;
+    document.getElementById("nlqExp").hidden = true;
+    document.getElementById("nlqExplainBtn").setAttribute("aria-pressed", "false");
+    miss.hidden = false;
     if (!plan.ok) {
-      miss.hidden = false; document.getElementById("nlqOut").hidden = true;
-      miss.innerHTML = `<svg class="ico"><use href="#i-alert"/></svg><div>I can't map <b>“${escapeHtml(text)}”</b> to these layers yet. Try a field and a condition, for example <button type="button" data-try="parcels over 0.5 acres inside the SMA">parcels over 0.5 acres inside the SMA</button> or <button type="button" data-try="open potholes in District 3 in the last 30 days">open potholes in District 3 in the last 30 days</button>. Nothing on the map changed.</div>`;
+      miss.innerHTML = `<svg class="ico"><use href="#i-alert"/></svg><div>I can't map <b>“${escapeHtml(plan.text)}”</b> to these layers. This preview understands ${PREVIEW_CAPABILITIES}. Try <button type="button" data-try="parcels over 0.5 acres inside the SMA">parcels over 0.5 acres inside the SMA</button> or <button type="button" data-try="open potholes in District 3 in the last 30 days">open potholes in District 3 in the last 30 days</button>. Nothing on the map changed.</div>`;
       return;
     }
-    miss.hidden = true; pushHist();
+    const ignored = plan.ignored.map((part) => `<b>“${escapeHtml(part)}”</b>`).join(", ");
+    const understood = plan.read.map(([, words]) => escapeHtml(words)).join("; ");
+    const layerName = escapeHtml(LAYERS[plan.layer].name);
+    miss.innerHTML = `<svg class="ico"><use href="#i-alert"/></svg><div><b>Could not answer the full question.</b> Ignored ${ignored}, so this preview did not show a partial result as the answer. Understood from your question: ${understood} (${layerName}). This preview understands ${PREVIEW_CAPABILITIES}. Nothing on the map changed.</div>`;
+  }
+  function runNL(text) {
+    const plan = parseNL(text);
+    if (!plan.complete) { renderUnhandledNotice(plan); return; }
+    document.getElementById("nlqMiss").hidden = true; pushHist();
     if (S.layer !== plan.layer) setLayer(plan.layer);
     S.attr = plan.clauses.map((c) => ({ ...c })); S.chartF = {}; S.time = plan.time ? [...plan.time] : null; S.sel.clear(); setTimeInputs();
     proposal = plan.group ? { t: plan.chartKind === "hist" ? "hist" : plan.chartKind || "bar", f: plan.group, agent: 1 } : null;

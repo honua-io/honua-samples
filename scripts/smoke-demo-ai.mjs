@@ -7,6 +7,7 @@ import { evaluateCapitalProjects } from './lib/capital-project-eval.mjs';
 import { verifyRequestDrawer } from './lib/verify-request-drawer.mjs';
 import { verifyRequestLoop } from './lib/verify-request-loop.mjs';
 import { verifyWorkOrderKeyboard } from './lib/verify-work-order-keyboard.mjs';
+import { verifyWorkbenchPartialQuestion } from './lib/verify-workbench-nlq.mjs';
 import { startSmokeSite } from './lib/smoke-site.mjs';
 
 const root = fileURLToPath(new URL('../site/', import.meta.url));
@@ -240,10 +241,11 @@ async function workbench(page) {
   await page.locator('#chips [data-qr="0"]').click();
   const all = await workbenchCounts(page);
   assert.ok(all > filtered, 'Removing the acreage filter must change the displayed query');
+  const partial = await verifyWorkbenchPartialQuestion(page);
   await page.locator('#nlqIn').fill('Launch an orbital satellite');
   await page.locator('#nlqForm').evaluate((form) => form.requestSubmit());
   await expect(page.locator('#nlqMiss')).toBeVisible();
-  return { filtered, all, unsupported: 'no fabricated answer' };
+  return { filtered, all, partial, unsupported: 'no fabricated answer' };
 }
 
 await mkdir(evidence, { recursive: true });

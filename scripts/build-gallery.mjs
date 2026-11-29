@@ -872,18 +872,6 @@ const STATE_LOCAL_JOURNEYS = [
     summary: "Find a Maui parcel by TMK and read the zoning, FEMA flood and tsunami overlays that cover it, with source details. Its code is the County parcel viewer sample below.",
   },
   {
-    path: "./state-local/311/",
-    eyebrow: "Dashboard",
-    title: "311 operations",
-    summary: "Service requests on real Maui streets by district, type and SLA, with location facts at intake.",
-  },
-  {
-    path: "./state-local/emergency/",
-    eyebrow: "Public map and EOC view",
-    title: "Emergency preparedness exercise",
-    summary: "Tsunami zones, school exercise anchors and simulated road status, in a public view and an EOC-only view.",
-  },
-  {
     path: "./state-local/public-works/",
     eyebrow: "Operations",
     title: "Public works assets",
@@ -909,7 +897,7 @@ function renderIndexPage({ taskGroups, cards, keyByKey, generatedAt, sourceCommi
   <div class="intro-copy">
     <p class="eyebrow">State and local government</p>
     <h1>Honua for Maui County.</h1>
-    <p>County journeys on real Maui data: property, 311, emergency preparedness, public works and analysis. Open a journey, then build the same thing from the code samples below.</p>
+    <p>County journeys on real Maui data: property, public works and analysis. Open a journey, then build the same thing from the code samples below.</p>
     <div class="intro-actions"><a class="button primary" href="./state-local/">Open the county overview</a><a class="button" href="#build">Build it yourself</a></div>
   </div>
 </section>

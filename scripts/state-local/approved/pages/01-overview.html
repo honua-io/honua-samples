@@ -124,7 +124,7 @@
 <header class="appbar">
   <a class="wordmark" href="index.html"><strong>Honua</strong><small>County of Maui demo</small></a>
   <nav class="appnav" aria-label="Demo screens">
-    <a href="01-overview.html" aria-current="page">Overview</a><a href="02-property.html">Property</a><a href="03-311.html">311</a><a href="04-emergency.html">Preparedness</a><a href="05-public-works.html">Public works</a><a href="12-workbench.html">Workbench</a>
+    <a href="01-overview.html" aria-current="page">Overview</a><a href="02-property.html">Property</a><a href="05-public-works.html">Public works</a><a href="12-workbench.html">Workbench</a>
   </nav>
   <span class="spacer"></span>
   <a class="btn ghost hide-sm" href="/state-local/switching/">Switching guide</a>
@@ -143,7 +143,7 @@
       <h1 id="heroH">One geospatial platform for the whole county.</h1>
       <p class="lede">Honua serves your data, publishes your open data hub, builds your public apps and dashboards, runs administration, and gives staff an AI agent that cites every answer. It replaces the GIS stack end to end, and the tools you already run keep working on day one.</p>
       <div class="row wrap" style="margin-top:20px;gap:10px">
-        <a class="btn primary lg" href="#journeys">See the four journeys</a>
+        <a class="btn primary lg" href="#journeys">See the county journeys</a>
         <a class="btn lg" href="/state-local/switching/">How switching works</a>
         <a class="btn lg" href="/state-local/workbench/">Explore the map</a>
       </div>
@@ -172,7 +172,7 @@
   </section>
 
   <section class="band" id="journeys" aria-labelledby="jH">
-    <div class="sec-h"><h2 id="jH">Four county journeys, one platform</h2><p>These snapshot previews share verified Maui layers and clearly labelled demo records. Open a journey to see the full screen.</p></div>
+    <div class="sec-h"><h2 id="jH">County journeys, one platform</h2><p>These snapshot previews share verified Maui layers and clearly labelled demo records. Open a journey to see the full screen.</p></div>
     <div class="journeys">
       <a class="jcard" href="02-property.html">
         <div class="mini"><div class="map" data-mini="property" aria-hidden="true"></div></div>
@@ -184,30 +184,10 @@
           <span class="go">Explore the map <svg class="ico"><use href="#i-arrow-r"/></svg></span>
         </div>
       </a>
-      <a class="jcard" href="03-311.html">
-        <div class="mini"><div class="map" data-mini="311" aria-hidden="true"></div></div>
-        <div class="body">
-          <div class="num">Journey 2 · Dashboard preview</div>
-          <h3>311 operations</h3>
-          <ul><li>469 requests on real streets, by district, type and SLA</li><li>Location facts on intake: district, nearest asset, crew, hazard zone</li><li>Preview feed and proposed hand-off to a CRM or work order</li></ul>
-          <div class="ai-line"><svg class="ico"><use href="#i-agent"/></svg><span>Triage, duplicate and routing proposals, SLA-risk alerts and resident replies, each approved by a dispatcher.</span></div>
-          <span class="go">Explore the map <svg class="ico"><use href="#i-arrow-r"/></svg></span>
-        </div>
-      </a>
-      <a class="jcard" href="04-emergency.html">
-        <div class="mini"><div class="map" data-mini="em" aria-hidden="true"></div></div>
-        <div class="body">
-          <div class="num">Journey 3 · Public map and EOC view</div>
-          <h3>Emergency preparedness exercise</h3>
-          <ul><li>Tsunami zones, school exercise anchors and simulated road status</li><li>Public view and EOC-only layers, public GeoJSON and OGC feeds</li><li>Self-hostable; this preview uses snapshot data</li></ul>
-          <div class="ai-line"><svg class="ico"><use href="#i-agent"/></svg><span>Drafts the situation report and public notice from snapshot layers, with sources, released only after approval.</span></div>
-          <span class="go">Explore the map <svg class="ico"><use href="#i-arrow-r"/></svg></span>
-        </div>
-      </a>
       <a class="jcard" href="05-public-works.html">
         <div class="mini"><div class="map" data-mini="pw" aria-hidden="true"></div></div>
         <div class="body">
-          <div class="num">Journey 4 · Operations preview</div>
+          <div class="num">Journey 2 · Operations preview</div>
           <h3>Public works assets</h3>
           <ul><li>Storm drains, culverts, signals and real NBI bridge ratings</li><li>Inspections, work order board and crew dispatch</li><li>Field updates from existing field apps, offline with conflict handling</li></ul>
           <div class="ai-line"><svg class="ico"><use href="#i-agent"/></svg><span>Proposes this week's inspection plan from condition, requests and flood risk, approved by a supervisor.</span></div>
@@ -230,8 +210,8 @@
       <article class="segcard primary">
         <span class="chip accent" style="align-self:flex-start">Primary</span>
         <h3>Towns, Cities &amp; Counties</h3>
-        <p>Parcel viewer, 311 operations, emergency management, public works, and predictable population-band licensing.</p>
-        <div class="links"><a href="/state-local/property/">Property</a><a href="/state-local/311/">311</a><a href="/state-local/emergency/">Preparedness</a><a href="/state-local/public-works/">Public works</a></div>
+        <p>Parcel viewer, public works, analysis workbench, and predictable population-band licensing.</p>
+        <div class="links"><a href="/state-local/property/">Property</a><a href="/state-local/public-works/">Public works</a><a href="/state-local/workbench/">Workbench</a></div>
       </article>
       <article class="segcard">
         <span class="chip" style="align-self:flex-start">Land use</span>
@@ -358,11 +338,6 @@
   });
   const MINI = {
     property: { bounds: [[-156.4775, 20.884], [-156.4625, 20.8935]], layers: ["zoning", "flood", "parcels"], after: (m) => { m.setFeatureState({ source: "parcels", id: 27904 }, { sel: true }); m.setFilter("parcels-sel", ["==", ["get", "id"], 27904]); } },
-    "311": { bounds: [[-156.51, 20.868], [-156.455, 20.9]], layers: ["council"], after: (m) => {
-      HM.add(m, "req", HM.points(HD.demo.requests.filter((r) => r.status !== "Closed"), (r) => ({ t: r.type })));
-      HM.themed(m, { id: "req", type: "circle", source: "req", paint: { "circle-radius": 3.2, "circle-color": ["match", ["get", "t"], "Drainage / flooding", "--viz-3", "Pothole", "--viz-2", "--viz-1"], "circle-stroke-color": "--map-pin-ring", "circle-stroke-width": 0.8 } });
-    } },
-    em: { bounds: [[-156.505, 20.866], [-156.445, 20.904]], layers: ["tsunami"], after: (m) => pts(m, { id: "shel", data: HD.shelters, color: "--c-ok", radius: 5 }) },
     pw: { bounds: [[-156.5, 20.87], [-156.458, 20.897]], layers: ["flood"], after: (m) => {
       HM.add(m, "as", HM.points(HD.demo.assets, (a) => ({ c: a.cond })));
       HM.themed(m, { id: "as", type: "circle", source: "as", paint: { "circle-radius": 3.4, "circle-color": ["step", ["get", "c"], "--c-danger", 3, "--viz-2", 4, "--c-ok"], "circle-stroke-color": "--map-pin-ring", "circle-stroke-width": 0.8 } });

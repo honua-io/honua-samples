@@ -5,6 +5,7 @@ import { verifyWorkbenchExports } from './lib/verify-workbench-exports.mjs';
 import { verifyWorkbenchText } from './lib/verify-workbench-text.mjs';
 import { verifyWorkbenchLayout } from './lib/verify-workbench-layout.mjs';
 import { verifyWorkbenchSketch } from './lib/verify-workbench-sketch.mjs';
+import { verifyWorkbenchPartialQuestion } from './lib/verify-workbench-nlq.mjs';
 import { startSmokeSite } from './lib/smoke-site.mjs';
 
 const server = await startSmokeSite({ rootDir: path.resolve('site'), baseUrl: process.env.STATE_LOCAL_SMOKE_BASE_URL });
@@ -14,16 +15,25 @@ const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
 const errors = [];
 page.on('pageerror', (error) => { errors.push(error.message); console.error(error.message); });
 try {
+  await page.goto(`${server.url}/`);
+  await expect(page.locator('[data-id="journey-311"], [data-id="journey-emergency"]')).toHaveCount(0);
+  await expect(page.locator('[data-id="journey-property"], [data-id="journey-public-works"], [data-id="journey-workbench"]')).toHaveCount(3);
+  for (const route of ['311', 'emergency']) {
+    const response = await page.request.get(`${server.url}/state-local/${route}/`);
+    assert.equal(response.status(), 200, `/state-local/${route}/ stays reachable by URL`);
+  }
   await page.goto(`${server.url}/state-local/`);
   await expect(page.getByRole('link', { name: 'How switching works', exact: true })).toHaveAttribute('href', '/state-local/switching/');
   await expect(page.getByRole('link', { name: 'Switching guide', exact: true }).first()).toHaveAttribute('href', '/state-local/switching/');
   await expect(page.locator('#heroMap[data-map-ready="true"]')).toHaveCount(1, { timeout: 30000 });
-  await expect(page.locator('.jcard')).toHaveCount(4);
-  await expect(page.locator('.maplibregl-canvas')).toHaveCount(5);
-  await expect(page.locator('[data-map-ready="true"]')).toHaveCount(5, { timeout: 30000 });
+  await expect(page.locator('.jcard')).toHaveCount(2);
+  await expect(page.locator('.jcard[href*="311"], .jcard[href*="emergency"]')).toHaveCount(0);
+  await expect(page.locator('.maplibregl-canvas')).toHaveCount(3);
+  await expect(page.locator('[data-map-ready="true"]')).toHaveCount(3, { timeout: 30000 });
   await page.goto(`${server.url}/state-local/workbench/`);
   await expect(page.locator('#nShown')).not.toBeEmpty();
   const defaultCount = await page.locator('#nShown').textContent();
+  await verifyWorkbenchPartialQuestion(page);
   await page.locator('[data-l="requests"]').click();
   const unfilteredRequests = await page.locator('#nShown').textContent();
   await page.locator('.chart .bar').first().click();
