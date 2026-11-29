@@ -1,8 +1,8 @@
 # Composed stack for the headless sample runner (see scripts/run-samples.mjs
 # and .github/workflows/run-samples.yml).
 #
-# The default is the 2026.1-rc.2 candidate image nightly-aot-532565b
-# (multi-arch index sha256:d56e8815…, honua-server 532565b),
+# The default is the 2026.1-rc.2 candidate image nightly-aot-786dc6e
+# (multi-arch index sha256:f3010ae6…, honua-server 786dc6e),
 # with licensing disabled. HONUA_SERVER_IMAGE may override the image. The
 # floating :trunk tag is not this release.
 services:
