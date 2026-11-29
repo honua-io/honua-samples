@@ -27,7 +27,7 @@ services:
       retries: 10
 
   honua:
-    image: "${HONUA_SERVER_IMAGE:-ghcr.io/honua-io/honua-server:nightly-aot-532565b@sha256:d56e88152d3ca17f963542a3ecc6b0b28c355f3173a734bc69a8396331c6c9a9}"
+    image: "${HONUA_SERVER_IMAGE:-ghcr.io/honua-io/honua-server:nightly-aot-786dc6e@sha256:f3010ae672447e74061b66c2a6bbec9478d22e57507f50790657056f62e087f2}"
     ports:
       - "${HONUA_HTTP_PORT:-8080}:8080"
     environment:
