@@ -20,6 +20,7 @@ import { adminFetch, serverEnv } from "../lib/admin-api.mjs";
 import { publicLayerIndex } from "../lib/public-layer.mjs";
 import { ensureConnection } from "../lib/sample-connection.mjs";
 import { departments, ensureDepartments } from "../state-local/departments.mjs";
+import { registryReceipt, resolveSdkVersion } from "./registry.mjs";
 import { spawn } from "node:child_process";
 import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
@@ -37,7 +38,6 @@ export const FIXTURE_PATH = path.join(HERE, "fixtures", "honolulu-operations-are
 export const BROWSER_ORIGIN_PORT = Number(process.env.HONUA_BROWSER_STATIC_PORT ?? 3000);
 export const BROWSER_ORIGIN = `http://localhost:${BROWSER_ORIGIN_PORT}`;
 
-const NPM_REGISTRY_PREFIX = "https://registry.npmjs.org/";
 const CONVERGENCE_TIMEOUT_MS = 30_000;
 const CONVERGENCE_POLL_MS = 500;
 
@@ -311,12 +311,23 @@ export async function startVitePreview({ appDir, outDir }) {
 const VERIFICATION_BASEMAP_FILE = "honua-verification-basemap.json";
 
 export async function prepareTemplateApp({ sampleDir, templateId, builds }) {
+  const { scaffolder, scaffolderBin } = await installPinnedScaffolder(sampleDir);
+  const { appDir, sdk, maplibre } = await scaffoldAndInstallApp({ sampleDir, scaffolderBin, templateId });
+  await runCommand("npm", ["run", "typecheck"], { cwd: appDir, label: "npm run typecheck" });
+  const outDirs = await buildTemplateVariants(appDir, builds);
+  return {
+    appDir,
+    outDirs,
+    receipt: { templateId, createHonuaApp: scaffolder, sdk, maplibre },
+  };
+}
+
+async function installPinnedScaffolder(sampleDir) {
   const samplePackage = JSON.parse(await readFile(path.join(sampleDir, "package.json"), "utf8"));
   const pinned = samplePackage.devDependencies?.["create-honua-app"];
   if (!/^\d+\.\d+\.\d+(-[0-9A-Za-z.]+)?$/.test(pinned ?? "")) {
     throw new Error(`samples/${path.basename(sampleDir)}/package.json must pin create-honua-app to an exact version, found ${pinned}`);
   }
-
   await runCommand("npm", ["ci", "--no-audit", "--no-fund", "--ignore-scripts"], { cwd: sampleDir, label: "npm ci" });
   const sampleLock = JSON.parse(await readFile(path.join(sampleDir, "package-lock.json"), "utf8"));
   const scaffolder = registryReceipt(sampleLock, "create-honua-app");
@@ -328,32 +339,35 @@ export async function prepareTemplateApp({ sampleDir, templateId, builds }) {
   if (scaffolderPackage.version !== pinned) {
     throw new Error(`installed create-honua-app is ${scaffolderPackage.version}, expected ${pinned}`);
   }
+  return { scaffolder, scaffolderBin: path.join(scaffolderRoot, scaffolderPackage.bin["create-honua-app"]) };
+}
 
+async function scaffoldAndInstallApp({ sampleDir, scaffolderBin, templateId }) {
+  const sdkVersion = await resolveSdkVersion({ repoRoot: REPO_ROOT });
   const appDir = path.join(sampleDir, "app");
   await rm(appDir, { recursive: true, force: true });
   await runCommand(
     process.execPath,
-    [path.join(scaffolderRoot, scaffolderPackage.bin["create-honua-app"]), "app", "--template", templateId],
+    [scaffolderBin, "app", "--template", templateId, "--sdk-version", sdkVersion],
     { cwd: sampleDir, label: `create-honua-app --template ${templateId}` },
   );
-
   const appPackage = JSON.parse(await readFile(path.join(appDir, "package.json"), "utf8"));
   const sdkPin = appPackage.dependencies?.["@honua/sdk-js"];
+  if (sdkPin !== sdkVersion) {
+    throw new Error(`generated app pinned @honua/sdk-js ${sdkPin}, expected ${sdkVersion}`);
+  }
   await runCommand("npm", ["install", "--no-audit", "--no-fund"], { cwd: appDir, label: "npm install (generated app)" });
   const appLock = JSON.parse(await readFile(path.join(appDir, "package-lock.json"), "utf8"));
   const sdk = registryReceipt(appLock, "@honua/sdk-js");
   if (sdk.version !== sdkPin) {
     throw new Error(`generated app pins @honua/sdk-js ${sdkPin} but installed ${sdk.version}`);
   }
-  const maplibre = registryReceipt(appLock, "maplibre-gl");
+  return { appDir, sdk, maplibre: registryReceipt(appLock, "maplibre-gl") };
+}
 
-  await runCommand("npm", ["run", "typecheck"], { cwd: appDir, label: "npm run typecheck" });
-  // From create-honua-app 0.2, a live VITE_HONUA_ENDPOINT also mounts the online
-  // (third-party) basemap beneath the layer, so the pixel oracle's control pixel
-  // would read whatever tiles that service serves today. The
-  // template's documented VITE_HONUA_BASEMAP_STYLE override points the live lane at
-  // a self-hosted style whose only layer is the template's own solid background.
-  // The binding paints that colour under the operational layers and fetches no tiles.
+async function buildTemplateVariants(appDir, builds) {
+  // Point the live lane at a self-hosted solid-background style so the pixel
+  // oracle's control pixel is independent of third-party basemap tiles.
   const background = await readScaffoldBackground(appDir);
   await mkdir(path.join(appDir, "public"), { recursive: true });
   await writeFile(
@@ -377,21 +391,7 @@ export async function prepareTemplateApp({ sampleDir, templateId, builds }) {
     });
     outDirs[name] = outDir;
   }
-
-  return {
-    appDir,
-    outDirs,
-    receipt: { templateId, createHonuaApp: scaffolder, sdk, maplibre },
-  };
-}
-
-function registryReceipt(lock, name) {
-  const entry = lock.packages?.[`node_modules/${name}`];
-  if (!entry) throw new Error(`${name} is not in the lockfile`);
-  if (!entry.resolved?.startsWith(NPM_REGISTRY_PREFIX) || !entry.integrity) {
-    throw new Error(`${name} did not resolve from the public npm registry with an integrity hash (resolved=${entry.resolved})`);
-  }
-  return { name, version: entry.version, resolved: entry.resolved, integrity: entry.integrity };
+  return outDirs;
 }
 
 const BACKGROUND_COLOUR = /"background-color":\s*"(#[0-9a-fA-F]{6})"/;
