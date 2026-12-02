@@ -17,7 +17,7 @@ if not base or not service or not layer.isascii() or not layer.isdigit():
 with HonuaClient(base) as client:
     source = client.source(SourceDescriptor(id=scenario["source"], protocol="geoservices-feature-service",
         locator=SourceLocator(service_id=service, layer_id=int(layer))))
-    result = source.query(Query(where=scenario["where"], out_fields=["*"], out_sr=4326,
+    result = source.query(Query(where=scenario["where"], fields=["*"], crs=4326,
         pagination=Pagination(limit=20, page_size=20, max_pages=1)))
 features = []
 for feature in result.features:
