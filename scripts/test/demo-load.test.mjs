@@ -22,16 +22,16 @@ function createGeoTiff(options) {
   buf.writeUInt16LE(42, 2);
   buf.writeUInt32LE(ifdOffset, 4);
   buf.writeUInt16LE(entryCount, ifdOffset);
-  const writeEntry = (idx, tag, type, count, value) => {
+  const writeEntry = ({ idx, tag, type, count, value }) => {
     const off = ifdOffset + 2 + idx * 12;
     buf.writeUInt16LE(tag, off);
     buf.writeUInt16LE(type, off + 2);
     buf.writeUInt32LE(count, off + 4);
     buf.writeUInt32LE(value, off + 8);
   };
-  writeEntry(0, 256, 4, 1, width);
-  writeEntry(1, 257, 4, 1, height);
-  writeEntry(2, 33550, 12, 3, scaleOffset);
+  writeEntry({ idx: 0, tag: 256, type: 4, count: 1, value: width });
+  writeEntry({ idx: 1, tag: 257, type: 4, count: 1, value: height });
+  writeEntry({ idx: 2, tag: 33550, type: 12, count: 3, value: scaleOffset });
   buf.writeDoubleLE(scaleX, scaleOffset);
   buf.writeDoubleLE(scaleY, scaleOffset + 8);
   buf.writeDoubleLE(0, scaleOffset + 16);
@@ -151,74 +151,81 @@ test('raster loader rejects downsampled GeoTIFF even when service metadata claim
   );
 });
 
+function mockUpstreamResponse(url, oversized) {
+  if (url.hostname === 'planning.hawaii.gov') return new Response('The contents of this web page are public domain');
+  if (url.hostname === 'files.hawaii.gov') return new Response('metadata');
+  if (url.hostname === 'www.sciencebase.gov') return json({ body: 'All 3DEP products are public domain.' });
+  if (url.hostname === 'elevation.nationalmap.gov') {
+    if (url.pathname.endsWith('/exportImage')) return new Response(demTiff1m);
+    return json({ name: '3DEPElevation', pixelSizeX: 1, pixelSizeY: 1, extent: { spatialReference: { wkid: 3857 } } });
+  }
+  if (url.hostname !== 'geodata.hawaii.gov') return null;
+  if (!url.pathname.endsWith('/query')) {
+    return json({
+      name: 'Maui source',
+      description: 'NBI as of June 20, 2025',
+      fields: [{ name: 'objectid', type: 'esriFieldTypeOID' }],
+      extent: { spatialReference: { wkid: 102202, latestWkid: 3750 } },
+    });
+  }
+  if (url.searchParams.has('returnIdsOnly')) return json({ objectIds: [1] });
+  if (url.pathname.includes('/Climate/')) {
+    return json({
+      type: 'FeatureCollection',
+      features: [{ type: 'Feature', properties: { objectid: 1, id: 1 }, geometry: oversized }],
+    });
+  }
+  return json({
+    type: 'FeatureCollection',
+    features: [{
+      type: 'Feature',
+      properties: { objectid: 1, county_code_003: '009', structure_number_008: 'BR-1' },
+      geometry: { type: 'Point', coordinates: [-156.48, 20.88] },
+    }],
+  });
+}
+
+function mockAdminResponse(url, options, state) {
+  const { folders, layers } = state;
+  if (url.pathname === '/api/v1/admin/folders') return new Response(JSON.stringify({ data: folders }), { headers: { ETag: '"v1"' } });
+  if (url.pathname === '/api/v1/admin/connections') return json({ data: [{ connectionId: 'conn-1', name: 'Imported data', storageType: 'managed' }] });
+  if (url.pathname === '/api/v1/admin/import/upload') return json({ featureCount: 1, physicalTableName: 'demo_table_1', schema: 'honua_data' });
+  if (url.pathname === '/api/v1/admin/connections/conn-1/layers' && options.method === 'POST') {
+    const layer = { ...JSON.parse(options.body), layerId: layers.length + 1 };
+    layers.push(layer);
+    return json({ data: layer });
+  }
+  if (url.pathname === '/api/v1/admin/connections/conn-1/layers') {
+    return json({ data: { items: layers.filter((item) => item.serviceName === url.searchParams.get('serviceName')) } });
+  }
+  if (url.pathname.endsWith('/enabled') && options.method === 'PUT') {
+    const target = layers.find((item) => item.serviceName === url.searchParams.get('serviceName'));
+    target.enabled = JSON.parse(options.body).enabled;
+    return json({ success: true });
+  }
+  if (url.pathname === '/api/v1/admin/services/') {
+    return json({ data: { items: layers.map((item) => ({ ...item, folderName: 'public-works', publicName: item.serviceName })) } });
+  }
+  if (url.pathname.endsWith('/settings')) return json({ data: { accessPolicy: { allowAnonymous: true, allowAnonymousWrite: false } } });
+  if (url.pathname.endsWith('/FeatureServer')) return json({ layers: [{ id: 0, name: layers.at(-1).layerName }] });
+  if (url.pathname.endsWith('/FeatureServer/0')) return json({ id: 0, name: layers.at(-1).layerName });
+  if (url.pathname.endsWith('/FeatureServer/0/query')) return json({ count: 1 });
+  throw new Error(`Unexpected URL ${url.href}`);
+}
+
 test('runDemoLoad stages, activates, verifies counts, resumes prepared layers, and records raster receipts', async (t) => {
   const dir = await tempDir(t);
-  const layers = [];
-  const folders = ['Planning', 'Public Works', 'Emergency Management', '311']
-    .map((title, index) => ({ metadata: { id: `folder-${index}`, title } }));
+  const state = {
+    layers: [],
+    folders: ['Planning', 'Public Works', 'Emergency Management', '311']
+      .map((title, index) => ({ metadata: { id: `folder-${index}`, title } })),
+  };
   const polygon = [[[-156.5, 20.8], [-156.49, 20.8], [-156.49, 20.81], [-156.5, 20.8]]];
   const oversized = { type: 'MultiPolygon', coordinates: Array.from({ length: 1001 }, () => polygon) };
 
   t.mock.method(globalThis, 'fetch', async (input, options = {}) => {
     const url = new URL(input);
-    if (url.hostname === 'geodata.hawaii.gov') {
-      if (url.pathname.endsWith('/query')) {
-        if (url.searchParams.has('returnIdsOnly')) return json({ objectIds: [1] });
-        if (url.pathname.includes('/Climate/')) {
-          return json({
-            type: 'FeatureCollection',
-            features: [{ type: 'Feature', properties: { objectid: 1, id: 1 }, geometry: oversized }],
-          });
-        }
-        return json({
-          type: 'FeatureCollection',
-          features: [{
-            type: 'Feature',
-            properties: { objectid: 1, county_code_003: '009', structure_number_008: 'BR-1' },
-            geometry: { type: 'Point', coordinates: [-156.48, 20.88] },
-          }],
-        });
-      }
-      return json({
-        name: 'Maui source',
-        description: 'NBI as of June 20, 2025',
-        fields: [{ name: 'objectid', type: 'esriFieldTypeOID' }],
-        extent: { spatialReference: { wkid: 102202, latestWkid: 3750 } },
-      });
-    }
-    if (url.hostname === 'planning.hawaii.gov') return new Response('The contents of this web page are public domain');
-    if (url.hostname === 'files.hawaii.gov') return new Response('metadata');
-    if (url.hostname === 'elevation.nationalmap.gov') {
-      if (url.pathname.endsWith('/exportImage')) return new Response(demTiff1m);
-      return json({ name: '3DEPElevation', pixelSizeX: 1, pixelSizeY: 1, extent: { spatialReference: { wkid: 3857 } } });
-    }
-    if (url.hostname === 'www.sciencebase.gov') return json({ body: 'All 3DEP products are public domain.' });
-
-    if (url.pathname === '/api/v1/admin/folders') return new Response(JSON.stringify({ data: folders }), { headers: { ETag: '"v1"' } });
-    if (url.pathname === '/api/v1/admin/connections') return json({ data: [{ connectionId: 'conn-1', name: 'Imported data', storageType: 'managed' }] });
-    if (url.pathname === '/api/v1/admin/import/upload') return json({ featureCount: 1, physicalTableName: 'demo_table_1', schema: 'honua_data' });
-    if (url.pathname === '/api/v1/admin/connections/conn-1/layers' && options.method === 'POST') {
-      const body = JSON.parse(options.body);
-      const layer = { ...body, layerId: layers.length + 1 };
-      layers.push(layer);
-      return json({ data: layer });
-    }
-    if (url.pathname === '/api/v1/admin/connections/conn-1/layers') {
-      return json({ data: { items: layers.filter((l) => l.serviceName === url.searchParams.get('serviceName')) } });
-    }
-    if (url.pathname.endsWith('/enabled') && options.method === 'PUT') {
-      const target = layers.find((l) => l.serviceName === url.searchParams.get('serviceName'));
-      target.enabled = JSON.parse(options.body).enabled;
-      return json({ success: true });
-    }
-    if (url.pathname === '/api/v1/admin/services/') {
-      return json({ data: { items: layers.map((l) => ({ ...l, folderName: 'public-works', publicName: l.serviceName })) } });
-    }
-    if (url.pathname.endsWith('/settings')) return json({ data: { accessPolicy: { allowAnonymous: true, allowAnonymousWrite: false } } });
-    if (url.pathname.endsWith('/FeatureServer')) return json({ layers: [{ id: 0, name: layers.at(-1).layerName }] });
-    if (url.pathname.endsWith('/FeatureServer/0')) return json({ id: 0, name: layers.at(-1).layerName });
-    if (url.pathname.endsWith('/FeatureServer/0/query')) return json({ count: 1 });
-    throw new Error(`Unexpected URL ${url.href}`);
+    return mockUpstreamResponse(url, oversized) ?? mockAdminResponse(url, options, state);
   });
 
   const env = { baseUrl: 'http://localhost:8080', adminApiKey: 'test-key' };

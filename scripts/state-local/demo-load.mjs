@@ -16,6 +16,7 @@ import { fetchSnapshot, readSnapshot } from './snapshot.mjs';
 const execute = promisify(execFile);
 const splitter = fileURLToPath(new URL('approved/subdivide.py', import.meta.url));
 const receiptName = 'demo-load-receipt.json';
+const COUNT_QUERY_TIMEOUT_MS = 30_000;
 
 async function resolveConnection(env, requested) {
   const connections = await managedConnections(env);
@@ -101,7 +102,7 @@ async function prepareGeometry(options) {
 
 async function liveFeatureCount(layerUrl) {
   const response = await fetch(`${layerUrl}/query?f=json&where=1%3D1&returnCountOnly=true`, {
-    signal: AbortSignal.timeout(30_000),
+    signal: AbortSignal.timeout(COUNT_QUERY_TIMEOUT_MS),
   });
   if (!response.ok) throw new Error(`Count query failed for ${layerUrl}: HTTP ${response.status}`);
   const payload = await response.json();

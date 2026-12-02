@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { loadInstalledSdkMetadata, verifySdkCoverageGrid } from './lib/demo-coverage-sdk.mjs';
 
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const MANIFEST_TIMEOUT_MS = 30_000;
 
 function* iterSpecs(suites) {
   for (const suite of suites ?? []) {
@@ -46,7 +47,7 @@ export async function verifyServerCoverageGrid(options) {
   const serverGrid = grid.server;
   assert(serverGrid && Object.keys(serverGrid).length > 0, 'Demo server capability grid is empty');
   const response = await fetch(new URL('/api/v1/capabilities/manifest', baseUrl), {
-    signal: AbortSignal.timeout(30_000),
+    signal: AbortSignal.timeout(MANIFEST_TIMEOUT_MS),
   });
   assert(response.ok, `Honua capability manifest returned HTTP ${response.status}`);
   const { capabilities } = await response.json();
