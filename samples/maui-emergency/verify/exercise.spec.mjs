@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { readPixels, serverEnv, settleMapCanvas, replaceFixture } from '../../../scripts/browser-verification/harness.mjs';
-import { closeOperationsBrowser, prepareOperationsBrowser } from '../../../scripts/browser-verification/state-local.mjs';
+import { closeOperationsBrowser, prepareOperationsBrowser, waitForLiveFeatureQuery } from '../../../scripts/browser-verification/state-local.mjs';
 import { exerciseFeature } from './fixture.mjs';
 
 let browser;
@@ -41,10 +41,10 @@ async function ready(page, overrides) {
   await expect(page.locator('body')).toHaveAttribute('data-sample-status', 'pass', { timeout: 60_000 });
 }
 
-test('EM-01 bounded slice: real-server map, fictional capacity, filters and keyboard details', async ({ page }) => {
+test('EM-01 bounded slice: real-server map, fictional capacity, filters and keyboard details', async ({ page }, info) => {
   const origins = new Set();
   page.on('request', (request) => { if (/^https?:/.test(request.url())) origins.add(new URL(request.url()).origin); });
-  await ready(page);
+  const [queryUrl] = await Promise.all([waitForLiveFeatureQuery(page, browser.bindings.shelter), ready(page)]);
   await expect(page.locator('#map-status')).toContainText('33 records mapped');
   const canvas = page.locator('#map canvas');
   await expect(page.locator('[data-geometry-source]').first()).toContainText('Synthetic validation geometry');
@@ -81,6 +81,7 @@ test('EM-01 bounded slice: real-server map, fictional capacity, filters and keyb
   await expect(page.locator('#rows tr')).toHaveCount(0);
   await expect(page.locator('#detail')).toContainText('No records match');
   expect([...origins].sort()).toEqual([new URL(browser.server.url).origin, new URL(serverEnv().baseUrl).origin].sort());
+  await info.attach('capability:query.features', { body: queryUrl.pathname, contentType: 'text/plain' });
 });
 
 test('EM-01 bounded slice: timer displays changed server data, failed refresh hides records, recovery verifies them', async ({ page }) => {

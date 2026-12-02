@@ -135,6 +135,9 @@ jobs:
       - name: Install build dependencies
         run: npm ci --ignore-scripts
 
+      - name: Verify SDK demo coverage grid
+        run: node scripts/check-demo-coverage.mjs --sdk-only
+
       - name: Build snapshot-backed state and local demos
         env:
           HONUA_CATALOG_PYTHON: artifacts/catalog-python/bin/python
