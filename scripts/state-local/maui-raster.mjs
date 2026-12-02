@@ -2,49 +2,73 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { sha256 } from '../lib/checksum.mjs';
 import { download, fetchJson } from './download.mjs';
+import {
+  assertConfirmedLicense,
+  assertNativeSpatialReference,
+  assertPolicyText,
+} from './maui-provenance.mjs';
 
-const defaultPolicyStatement = 'The contents of this web page are public domain';
+const TIFF_TAG_WIDTH = 256;
+const TIFF_TAG_LENGTH = 257;
+const TIFF_TAG_PIXEL_SCALE = 33550;
+const TIFF_TYPE_SHORT = 3;
+const TIFF_TYPE_DOUBLE = 12;
 
-function isValidTiff(buffer) {
-  if (!Buffer.isBuffer(buffer) || buffer.length < 8) return false;
+export function parseGeoTiffGeometry(buffer) {
+  if (!Buffer.isBuffer(buffer) || buffer.length < 16) return null;
   const header = buffer.subarray(0, 4).toString('hex');
-  return header === '49492a00' || header === '4d4d002a' || header === '49492b00' || header === '4d4d002b';
+  if (header !== '49492a00' && header !== '4d4d002a') return null;
+  const littleEndian = header === '49492a00';
+  const u16 = (offset) => (littleEndian ? buffer.readUInt16LE(offset) : buffer.readUInt16BE(offset));
+  const u32 = (offset) => (littleEndian ? buffer.readUInt32LE(offset) : buffer.readUInt32BE(offset));
+  const f64 = (offset) => (littleEndian ? buffer.readDoubleLE(offset) : buffer.readDoubleBE(offset));
+  const ifdOffset = u32(4);
+  if (ifdOffset + 2 > buffer.length) return null;
+  const entryCount = u16(ifdOffset);
+  if (ifdOffset + 2 + entryCount * 12 > buffer.length) return null;
+  let width = 0;
+  let height = 0;
+  let scale = null;
+  for (let index = 0; index < entryCount; index += 1) {
+    const entry = ifdOffset + 2 + index * 12;
+    const tag = u16(entry);
+    const type = u16(entry + 2);
+    const count = u32(entry + 4);
+    if (tag === TIFF_TAG_WIDTH) width = type === TIFF_TYPE_SHORT ? u16(entry + 8) : u32(entry + 8);
+    if (tag === TIFF_TAG_LENGTH) height = type === TIFF_TYPE_SHORT ? u16(entry + 8) : u32(entry + 8);
+    if (tag === TIFF_TAG_PIXEL_SCALE && type === TIFF_TYPE_DOUBLE && count >= 2) {
+      const valueOffset = u32(entry + 8);
+      if (valueOffset + 16 <= buffer.length) scale = [f64(valueOffset), f64(valueOffset + 8)];
+    }
+  }
+  return width > 0 && height > 0 && scale ? { width, height, pixelSizeX: scale[0], pixelSizeY: scale[1] } : null;
 }
 
-function assertSourceLicense(source) {
-  if (!source.license || !source.licenseUrl) {
-    throw new Error('Source has no confirmed license and cannot be loaded');
+function verifiedGeoTiffResolution(buffer, source) {
+  const geometry = parseGeoTiffGeometry(buffer);
+  if (!geometry) throw new Error('Raster source did not return a valid GeoTIFF with pixel scale metadata');
+  const [expectedWidth, expectedHeight] = source.exportSize ?? [256, 256];
+  if (geometry.width !== expectedWidth || geometry.height !== expectedHeight) {
+    throw new Error(`GeoTIFF dimensions ${geometry.width}x${geometry.height} do not match requested ${expectedWidth}x${expectedHeight}`);
   }
-}
-
-function nativeSpatialReference(metadata, source) {
-  const reference = metadata.extent?.spatialReference;
-  const expected = source.nativeWkid ?? 3857;
-  if ((reference?.latestWkid ?? reference?.wkid) !== expected) {
-    throw new Error('Unexpected source CRS; review before downloading');
+  const resolutionMeters = Math.max(geometry.pixelSizeX, geometry.pixelSizeY);
+  if (!Number.isFinite(resolutionMeters) || resolutionMeters <= 0) {
+    throw new Error('GeoTIFF pixel scale is invalid');
   }
-  return reference;
-}
-
-function verifiedResolution(metadata, source) {
-  const pixelX = Number(metadata.pixelSizeX);
-  const pixelY = Number(metadata.pixelSizeY);
-  if (!Number.isFinite(pixelX) || !Number.isFinite(pixelY) || pixelX <= 0 || pixelY <= 0) {
-    throw new Error('Raster metadata is missing positive pixel resolution');
-  }
-  const resolutionMeters = Math.max(pixelX, pixelY);
   if (source.maxResolutionMeters && resolutionMeters > source.maxResolutionMeters) {
-    throw new Error(`Raster resolution ${resolutionMeters} m exceeds ${source.maxResolutionMeters} m requirement`);
+    throw new Error(`Exported GeoTIFF resolution ${resolutionMeters} m exceeds ${source.maxResolutionMeters} m requirement`);
   }
-  return { pixelSizeX: pixelX, pixelSizeY: pixelY, resolutionMeters };
+  return { ...geometry, resolutionMeters };
 }
 
 function exportImageUrl(source) {
   const url = new URL(`${source.url}/exportImage`);
   const [width, height] = source.exportSize ?? [256, 256];
+  const bbox = source.exportBounds ?? source.bounds;
+  const bboxSR = source.exportBounds ? source.nativeWkid : 4326;
   const params = {
-    bbox: source.bounds.join(','),
-    bboxSR: 4326,
+    bbox: bbox.join(','),
+    bboxSR,
     imageSR: source.nativeWkid,
     size: `${width},${height}`,
     format: 'tiff',
@@ -68,6 +92,7 @@ function rasterProvenance(source) {
     outputCrs: `EPSG:${source.nativeWkid}`,
     crsPreserved: true,
     coverageBounds: source.bounds,
+    ...(source.exportBounds ? { exportBounds: source.exportBounds } : {}),
     maxResolutionMeters: source.maxResolutionMeters,
     exportSize: source.exportSize ?? [256, 256],
   };
@@ -75,20 +100,16 @@ function rasterProvenance(source) {
 
 export async function fetchMauiRasterSnapshot(options) {
   const { name, directory, source } = options;
-  assertSourceLicense(source);
+  assertConfirmedLicense(source);
   const metadata = await fetchJson(`${source.url}?f=json`);
   if (metadata.error) throw new Error(`Source metadata failed: ${metadata.error.message}`);
-  const sourceCrs = nativeSpatialReference(metadata, source);
-  const resolution = verifiedResolution(metadata, source);
+  const sourceCrs = assertNativeSpatialReference(metadata, source.nativeWkid ?? 3857);
   const policy = await download(source.licenseUrl);
-  const expectedStatement = source.licenseStatement ?? defaultPolicyStatement;
-  if (!policy.toString().includes(expectedStatement)) {
-    throw new Error('Source public-domain terms changed; review before downloading');
-  }
+  assertPolicyText(policy, source);
   const summary = await download(source.metadataUrl);
   const requestUrl = exportImageUrl(source);
   const raster = await download(requestUrl);
-  if (!isValidTiff(raster)) throw new Error('Raster source did not return a valid GeoTIFF');
+  const resolution = verifiedGeoTiffResolution(raster, source);
   const files = { raster, metadata: JSON.stringify(metadata), policy, summary };
   const receipt = {
     source: name,
@@ -103,8 +124,7 @@ export async function fetchMauiRasterSnapshot(options) {
   };
   await mkdir(directory, { recursive: true });
   for (const [key, value] of Object.entries(files)) {
-    const ext = key === 'raster' ? 'tif' : key;
-    await writeFile(path.join(directory, `${name}.${ext}`), value, { flag: 'wx', mode: 0o600 });
+    await writeFile(path.join(directory, `${name}.${key === 'raster' ? 'tif' : key}`), value, { flag: 'wx', mode: 0o600 });
   }
   await writeFile(path.join(directory, `${name}.receipt.json`), JSON.stringify(receipt, null, 2), { flag: 'wx', mode: 0o600 });
   return receipt;
@@ -112,7 +132,7 @@ export async function fetchMauiRasterSnapshot(options) {
 
 export async function readMauiRasterSnapshot(options) {
   const { name, directory, source } = options;
-  assertSourceLicense(source);
+  assertConfirmedLicense(source);
   const receipt = JSON.parse(await readFile(path.join(directory, `${name}.receipt.json`), 'utf8'));
   const files = {};
   for (const [key, ext] of [['raster', 'tif'], ['metadata', 'metadata'], ['policy', 'policy'], ['summary', 'summary']]) {
@@ -124,15 +144,13 @@ export async function readMauiRasterSnapshot(options) {
     throw new Error('Snapshot provenance mismatch');
   }
   const metadata = JSON.parse(files.metadata);
-  const sourceCrs = nativeSpatialReference(metadata, source);
-  const resolution = verifiedResolution(metadata, source);
-  const expectedStatement = source.licenseStatement ?? defaultPolicyStatement;
-  if (!isValidTiff(files.raster) || files.raster.length !== receipt.bytes
-    || sha256(files.raster) !== receipt.cleanSha256
+  const sourceCrs = assertNativeSpatialReference(metadata, source.nativeWkid ?? 3857);
+  assertPolicyText(files.policy, source);
+  const resolution = verifiedGeoTiffResolution(files.raster, source);
+  if (files.raster.length !== receipt.bytes || sha256(files.raster) !== receipt.cleanSha256
     || JSON.stringify(receipt.requests) !== JSON.stringify([exportImageUrl(source)])
     || JSON.stringify(receipt.sourceCrs) !== JSON.stringify(sourceCrs)
     || receipt.resolutionMeters !== resolution.resolutionMeters
-    || !files.policy.toString().includes(expectedStatement)
     || !Number.isFinite(Date.parse(receipt.retrievedAt))) {
     throw new Error('Snapshot provenance mismatch');
   }

@@ -1,16 +1,45 @@
 import assert from 'node:assert/strict';
-import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
+import { sha256 } from '../lib/checksum.mjs';
 import { runDemoLoad } from '../state-local/demo-load.mjs';
-import { fetchMauiRasterSnapshot, readMauiRasterSnapshot } from '../state-local/maui-raster.mjs';
+import { fetchMauiRasterSnapshot, parseGeoTiffGeometry, readMauiRasterSnapshot } from '../state-local/maui-raster.mjs';
 import { fetchMauiSnapshot } from '../state-local/maui-snapshot.mjs';
 import { mauiSources, sevenDemoSources } from '../state-local/maui-sources.mjs';
 import { fetchSnapshot, readSnapshot } from '../state-local/snapshot.mjs';
 
-const tiffBytes = Buffer.from([0x49, 0x49, 0x2a, 0x00, 0x08, 0x00, 0x00, 0x00]);
 const json = (body) => new Response(JSON.stringify(body));
+
+function createGeoTiff(options) {
+  const { width, height, scaleX, scaleY } = options;
+  const ifdOffset = 8;
+  const entryCount = 3;
+  const scaleOffset = ifdOffset + 2 + entryCount * 12 + 4;
+  const buf = Buffer.alloc(scaleOffset + 24);
+  buf.write('II', 0, 'ascii');
+  buf.writeUInt16LE(42, 2);
+  buf.writeUInt32LE(ifdOffset, 4);
+  buf.writeUInt16LE(entryCount, ifdOffset);
+  const writeEntry = (idx, tag, type, count, value) => {
+    const off = ifdOffset + 2 + idx * 12;
+    buf.writeUInt16LE(tag, off);
+    buf.writeUInt16LE(type, off + 2);
+    buf.writeUInt32LE(count, off + 4);
+    buf.writeUInt32LE(value, off + 8);
+  };
+  writeEntry(0, 256, 4, 1, width);
+  writeEntry(1, 257, 4, 1, height);
+  writeEntry(2, 33550, 12, 3, scaleOffset);
+  buf.writeDoubleLE(scaleX, scaleOffset);
+  buf.writeDoubleLE(scaleY, scaleOffset + 8);
+  buf.writeDoubleLE(0, scaleOffset + 16);
+  return buf;
+}
+
+const demTiff1m = createGeoTiff({ width: 256, height: 256, scaleX: 1, scaleY: 1 });
+const demTiffCoarse = createGeoTiff({ width: 256, height: 256, scaleX: 22, scaleY: 22 });
 
 async function tempDir(t) {
   const dir = await mkdtemp(path.join(os.tmpdir(), 'honua-demo-load-'));
@@ -61,8 +90,9 @@ test('vector loader refuses missing license metadata and owner-name fields', asy
   );
 });
 
-test('raster loader verifies public-domain terms, resolution, native CRS, and checksums', async (t) => {
+test('raster loader verifies actual GeoTIFF pixel scale, dimensions, public-domain terms, native CRS, and checksums', async (t) => {
   const dir = await tempDir(t);
+  assert.deepEqual(parseGeoTiffGeometry(demTiff1m), { width: 256, height: 256, pixelSizeX: 1, pixelSizeY: 1 });
   const metadata = {
     name: '3DEPElevation',
     pixelSizeX: 1,
@@ -71,7 +101,7 @@ test('raster loader verifies public-domain terms, resolution, native CRS, and ch
   };
   t.mock.method(globalThis, 'fetch', async (input) => {
     const url = new URL(input);
-    if (url.pathname.endsWith('/exportImage')) return new Response(tiffBytes);
+    if (url.pathname.endsWith('/exportImage')) return new Response(demTiff1m);
     if (url.hostname === 'www.sciencebase.gov') return json({ body: 'All 3DEP products are public domain.' });
     return json(metadata);
   });
@@ -81,27 +111,28 @@ test('raster loader verifies public-domain terms, resolution, native CRS, and ch
   assert.equal(receipt.outputCrs, 'EPSG:3857');
   assert.equal(receipt.crsPreserved, true);
   assert.equal(receipt.resolutionMeters, 1);
-  assert.equal(receipt.bytes, tiffBytes.length);
+  assert.equal(receipt.width, 256);
+  assert.equal(receipt.height, 256);
 
   const verified = await readSnapshot('maui-elevation-1m', dir);
   assert.equal(verified.receipt.cleanSha256, receipt.cleanSha256);
 
   const tifPath = path.join(dir, 'maui-elevation-1m.tif');
-  await writeFile(tifPath, Buffer.concat([tiffBytes, Buffer.from([1])]));
+  await writeFile(tifPath, Buffer.concat([demTiff1m, Buffer.from([1])]));
   await assert.rejects(readSnapshot('maui-elevation-1m', dir), /checksum mismatch/);
 });
 
-test('raster loader rejects coarse resolution, unexpected CRS, and non-TIFF payloads', async (t) => {
+test('raster loader rejects downsampled GeoTIFF even when service metadata claims 1 m resolution', async (t) => {
   const dir = await tempDir(t);
   t.mock.method(globalThis, 'fetch', async (input) => {
     const url = new URL(input);
-    if (url.pathname.endsWith('/exportImage')) return new Response('not-a-tiff');
+    if (url.pathname.endsWith('/exportImage')) return new Response(demTiffCoarse);
     if (url.hostname === 'www.sciencebase.gov') return json({ body: 'All 3DEP products are public domain.' });
-    return json({ name: '3DEPElevation', pixelSizeX: 30, pixelSizeY: 30, extent: { spatialReference: { wkid: 3857 } } });
+    return json({ name: '3DEPElevation', pixelSizeX: 1, pixelSizeY: 1, extent: { spatialReference: { wkid: 3857 } } });
   });
   await assert.rejects(
     fetchMauiRasterSnapshot({ name: 'maui-elevation-1m', directory: dir, source: mauiSources['maui-elevation-1m'] }),
-    /exceeds 1 m requirement/,
+    /Exported GeoTIFF resolution 22 m exceeds 1 m requirement/,
   );
   t.mock.restoreAll();
   t.mock.method(globalThis, 'fetch', async (input) => {
@@ -120,28 +151,36 @@ test('raster loader rejects coarse resolution, unexpected CRS, and non-TIFF payl
   );
 });
 
-test('runDemoLoad stages, activates, verifies counts, and records editable managed copy and raster receipts', async (t) => {
+test('runDemoLoad stages, activates, verifies counts, resumes prepared layers, and records raster receipts', async (t) => {
   const dir = await tempDir(t);
   const layers = [];
   const folders = ['Planning', 'Public Works', 'Emergency Management', '311']
     .map((title, index) => ({ metadata: { id: `folder-${index}`, title } }));
+  const polygon = [[[-156.5, 20.8], [-156.49, 20.8], [-156.49, 20.81], [-156.5, 20.8]]];
+  const oversized = { type: 'MultiPolygon', coordinates: Array.from({ length: 1001 }, () => polygon) };
 
   t.mock.method(globalThis, 'fetch', async (input, options = {}) => {
     const url = new URL(input);
     if (url.hostname === 'geodata.hawaii.gov') {
       if (url.pathname.endsWith('/query')) {
-        if (url.searchParams.has('returnIdsOnly')) return json({ objectIds: [1, 2] });
+        if (url.searchParams.has('returnIdsOnly')) return json({ objectIds: [1] });
+        if (url.pathname.includes('/Climate/')) {
+          return json({
+            type: 'FeatureCollection',
+            features: [{ type: 'Feature', properties: { objectid: 1, id: 1 }, geometry: oversized }],
+          });
+        }
         return json({
           type: 'FeatureCollection',
-          features: [1, 2].map((id) => ({
+          features: [{
             type: 'Feature',
-            properties: { objectid: id, county_code_003: '009', structure_number_008: `BR-${id}` },
+            properties: { objectid: 1, county_code_003: '009', structure_number_008: 'BR-1' },
             geometry: { type: 'Point', coordinates: [-156.48, 20.88] },
-          })),
+          }],
         });
       }
       return json({
-        name: 'National Bridge Inventory',
+        name: 'Maui source',
         description: 'NBI as of June 20, 2025',
         fields: [{ name: 'objectid', type: 'esriFieldTypeOID' }],
         extent: { spatialReference: { wkid: 102202, latestWkid: 3750 } },
@@ -150,14 +189,14 @@ test('runDemoLoad stages, activates, verifies counts, and records editable manag
     if (url.hostname === 'planning.hawaii.gov') return new Response('The contents of this web page are public domain');
     if (url.hostname === 'files.hawaii.gov') return new Response('metadata');
     if (url.hostname === 'elevation.nationalmap.gov') {
-      if (url.pathname.endsWith('/exportImage')) return new Response(tiffBytes);
+      if (url.pathname.endsWith('/exportImage')) return new Response(demTiff1m);
       return json({ name: '3DEPElevation', pixelSizeX: 1, pixelSizeY: 1, extent: { spatialReference: { wkid: 3857 } } });
     }
     if (url.hostname === 'www.sciencebase.gov') return json({ body: 'All 3DEP products are public domain.' });
 
     if (url.pathname === '/api/v1/admin/folders') return new Response(JSON.stringify({ data: folders }), { headers: { ETag: '"v1"' } });
     if (url.pathname === '/api/v1/admin/connections') return json({ data: [{ connectionId: 'conn-1', name: 'Imported data', storageType: 'managed' }] });
-    if (url.pathname === '/api/v1/admin/import/upload') return json({ featureCount: 2, physicalTableName: 'demo_maui_bridges_1', schema: 'honua_data' });
+    if (url.pathname === '/api/v1/admin/import/upload') return json({ featureCount: 1, physicalTableName: 'demo_table_1', schema: 'honua_data' });
     if (url.pathname === '/api/v1/admin/connections/conn-1/layers' && options.method === 'POST') {
       const body = JSON.parse(options.body);
       const layer = { ...body, layerId: layers.length + 1 };
@@ -176,25 +215,44 @@ test('runDemoLoad stages, activates, verifies counts, and records editable manag
       return json({ data: { items: layers.map((l) => ({ ...l, folderName: 'public-works', publicName: l.serviceName })) } });
     }
     if (url.pathname.endsWith('/settings')) return json({ data: { accessPolicy: { allowAnonymous: true, allowAnonymousWrite: false } } });
-    if (url.pathname.endsWith('/FeatureServer')) return json({ layers: [{ id: 0, name: 'maui-bridges' }] });
-    if (url.pathname.endsWith('/FeatureServer/0')) return json({ id: 0, name: 'maui-bridges' });
-    if (url.pathname.endsWith('/FeatureServer/0/query')) return json({ count: 2 });
+    if (url.pathname.endsWith('/FeatureServer')) return json({ layers: [{ id: 0, name: layers.at(-1).layerName }] });
+    if (url.pathname.endsWith('/FeatureServer/0')) return json({ id: 0, name: layers.at(-1).layerName });
+    if (url.pathname.endsWith('/FeatureServer/0/query')) return json({ count: 1 });
     throw new Error(`Unexpected URL ${url.href}`);
   });
 
-  const summary = await runDemoLoad(
-    { baseUrl: 'http://localhost:8080', adminApiKey: 'test-key' },
-    { directory: dir, layers: ['maui-bridges', 'maui-elevation-1m'] },
-  );
-  assert.equal(summary.layerCount, 2);
-  assert.equal(summary.layers[0].source, 'maui-bridges');
-  assert.equal(summary.layers[0].managedCopy, 'editable');
-  assert.equal(summary.layers[0].featureCount, 2);
-  assert.equal(summary.layers[0].verifiedFeatureCount, 2);
-  assert.equal(summary.layers[1].source, 'maui-elevation-1m');
-  assert.equal(summary.layers[1].kind, 'raster');
-  assert.equal(summary.layers[1].resolutionMeters, 1);
+  const env = { baseUrl: 'http://localhost:8080', adminApiKey: 'test-key' };
+  const slrReceipt = await fetchSnapshot('maui-slr-0-5ft', dir);
+  const preparedDir = path.join(dir, 'prepared');
+  await mkdir(preparedDir, { recursive: true });
+  const preparedBytes = Buffer.from(JSON.stringify({
+    type: 'FeatureCollection',
+    features: [{ type: 'Feature', id: '1', properties: { objectid: 1, id: 1 }, geometry: { type: 'Polygon', coordinates: polygon } }],
+  }));
+  await writeFile(path.join(preparedDir, 'maui-slr-0-5ft.geojson'), preparedBytes);
+  await writeFile(path.join(preparedDir, 'maui-slr-0-5ft.meta.json'), JSON.stringify({
+    sourceSha256: slrReceipt.cleanSha256,
+    cleanSha256: sha256(preparedBytes),
+    changes: { sourceFeatures: 1, outputFeatures: 1, repairs: [] },
+  }));
 
+  const summary = await runDemoLoad(env, {
+    directory: dir,
+    layers: ['maui-bridges', 'maui-slr-0-5ft', 'maui-elevation-1m'],
+    python: 'nonexistent-python-must-not-run',
+  });
+  assert.equal(summary.layerCount, 3);
+  assert.equal(summary.layers[0].managedCopy, 'editable');
+  assert.equal(summary.layers[1].source, 'maui-slr-0-5ft');
+  assert.equal(summary.layers[1].verifiedFeatureCount, 1);
+  assert.equal(summary.layers[2].resolutionMeters, 1);
+
+  const resumed = await runDemoLoad(env, {
+    directory: dir,
+    layers: ['maui-slr-0-5ft'],
+    python: 'nonexistent-python-must-not-run',
+  });
+  assert.equal(resumed.layers[0].verifiedFeatureCount, 1);
   const written = JSON.parse(await readFile(path.join(dir, 'demo-load-receipt.json'), 'utf8'));
-  assert.equal(written.layerCount, 2);
+  assert.equal(written.layerCount, 1);
 });

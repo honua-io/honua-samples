@@ -1,5 +1,7 @@
 export const mauiBounds = [-157.4, 20.45, -155.95, 21.25];
 const hawaiiBounds = [-161, 18, -154, 23];
+const wailukuDemBounds3857 = [-17420517, 2378922, -17420261, 2379178];
+const wailukuImageryBounds3857 = [-17420901, 2378538, -17419877, 2379562];
 const wailukuRasterBounds = [-156.51, 20.87, -156.46, 20.91];
 const portal = 'https://geodata.hawaii.gov/arcgis/rest/services/';
 const licenseUrl = 'https://planning.hawaii.gov/gis/download-gis-data-expanded/';
@@ -148,6 +150,7 @@ export const mauiSources = {
   'maui-elevation-1m': rasterSource('3DEPElevation/ImageServer', 'Planning', {
     url: 'https://elevation.nationalmap.gov/arcgis/rest/services/3DEPElevation/ImageServer',
     nativeWkid: 3857, pixelType: 'F32', maxResolutionMeters: 1,
+    exportBounds: wailukuDemBounds3857, exportSize: [256, 256],
     licenseRef: 'LicenseRef-USGS-3DEP-Public-Domain',
     licenseUrl: 'https://www.sciencebase.gov/catalog/item/684a37e8d4be026f96d9e079?format=json',
     licenseStatement: 'All 3DEP products are public domain.',
@@ -157,6 +160,7 @@ export const mauiSources = {
   'maui-aerial-imagery': rasterSource('USGSNAIPPlus/ImageServer', 'Planning', {
     url: 'https://imagery.nationalmap.gov/arcgis/rest/services/USGSNAIPPlus/ImageServer',
     nativeWkid: 3857, pixelType: 'U8', maxResolutionMeters: 20,
+    exportBounds: wailukuImageryBounds3857, exportSize: [512, 512],
     licenseRef: 'LicenseRef-USGS-NAIP-Public-Domain',
     licenseUrl: 'https://imagery.nationalmap.gov/arcgis/rest/services/USGSNAIPPlus/ImageServer?f=json',
     licenseStatement: 'public domain, 1-meter resolution orthoimagery',

@@ -3,17 +3,19 @@ import path from 'node:path';
 import { cleanRows } from './clean.mjs';
 import { sha256 } from '../lib/checksum.mjs';
 import { download, fetchJson } from './download.mjs';
+import {
+  assertConfirmedLicense,
+  assertNativeSpatialReference,
+  assertPolicyText,
+} from './maui-provenance.mjs';
 import { fetchMauiRasterSnapshot, readMauiRasterSnapshot } from './maui-raster.mjs';
 
 const pageSize = 100;
 const maximumFeatures = 100_000;
-const policyStatement = 'The contents of this web page are public domain';
 const forbiddenFieldPattern = /^(?:owner(?:_?name|_?\d+)?|ownname\d*|taxpayer(?:_?name)?)$/i;
 
 function assertGovernedSource(source) {
-  if (!source.license || !source.licenseUrl) {
-    throw new Error('Source has no confirmed license and cannot be loaded');
-  }
+  assertConfirmedLicense(source);
   if (source.fields?.some((field) => forbiddenFieldPattern.test(field))) {
     throw new Error('Source field list must not include owner names');
   }
@@ -43,10 +45,7 @@ async function selectedIds(source) {
 }
 
 function nativeSpatialReference(metadata, source) {
-  const reference = metadata.extent?.spatialReference;
-  const expected = source.nativeWkid ?? 3750;
-  if ((reference?.latestWkid ?? reference?.wkid) !== expected) throw new Error("Unexpected source CRS; review before downloading");
-  return reference;
+  return assertNativeSpatialReference(metadata, source.nativeWkid ?? 3750);
 }
 
 function pageUrl(source, batch) {
@@ -111,8 +110,7 @@ export async function fetchMauiSnapshot(options) {
   nativeSpatialReference(metadata, source);
   verifyVintage(source, metadata);
   const policy = await download(source.licenseUrl);
-  const expectedPolicy = source.licenseStatement ?? policyStatement;
-  if (!policy.toString().includes(expectedPolicy)) throw new Error('Source public-domain terms changed; review before downloading');
+  assertPolicyText(policy, source);
   const summary = await download(source.metadataUrl);
   const ids = await selectedIds(source);
   const { rows, requests } = await downloadRows(source, ids);
@@ -155,14 +153,14 @@ export async function readMauiSnapshot(options) {
   const ids = rows.map((row) => Number(row[':id']));
   nativeSpatialReference(metadata, source);
   verifyVintage(source, metadata);
-  const expectedPolicy = source.licenseStatement ?? policyStatement;
+  assertPolicyText(files.policy, source);
   if (!Array.isArray(receipt.selectedIds) || ids.some((id) => !Number.isSafeInteger(id))
     || new Set(ids).size !== ids.length || JSON.stringify(ids) !== JSON.stringify(receipt.selectedIds)
     || rows.length > maximumFeatures || receipt.downloaded !== rows.length
     || ids.some((id, index) => id !== rows[index].objectid || (index > 0 && id <= ids[index - 1]))
     || JSON.stringify(receipt.requests) !== JSON.stringify(pageBatches(source, ids).map(({ url }) => url))
     || JSON.stringify(receipt.sourceCrs) !== JSON.stringify(metadata.extent?.spatialReference)
-    || !files.policy.toString().includes(expectedPolicy) || !Number.isFinite(Date.parse(receipt.retrievedAt))) {
+    || !Number.isFinite(Date.parse(receipt.retrievedAt))) {
     throw new Error('Snapshot provenance mismatch');
   }
   const rebuilt = cleanRows(rows, source);

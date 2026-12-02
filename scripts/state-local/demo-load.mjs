@@ -36,6 +36,30 @@ async function ensureSnapshot(name, directory) {
   return readSnapshot(name, directory);
 }
 
+async function readPreparedSnapshot(paths, snapshot) {
+  const metaExists = await stat(paths.metaPath).catch(() => null);
+  const fileExists = await stat(paths.outputPath).catch(() => null);
+  if (!metaExists || !fileExists) return null;
+  const meta = JSON.parse(await readFile(paths.metaPath, 'utf8'));
+  const bytes = await readFile(paths.outputPath);
+  if (meta.sourceSha256 !== snapshot.receipt.cleanSha256 || meta.cleanSha256 !== sha256(bytes)) {
+    throw new Error(`Existing prepared geometry at ${paths.outputPath} does not match source snapshot; use a clean directory`);
+  }
+  const geojson = JSON.parse(bytes);
+  assertDefaultImportGeometry(geojson);
+  return {
+    geojson,
+    receipt: {
+      ...snapshot.receipt,
+      cleanSha256: meta.cleanSha256,
+      accepted: geojson.features.length,
+      rejected: 0,
+      sourceFeatureCount: snapshot.receipt.accepted,
+      preparation: meta.changes,
+    },
+  };
+}
+
 async function prepareGeometry(options) {
   const { name, directory, snapshot, python } = options;
   try {
@@ -46,18 +70,27 @@ async function prepareGeometry(options) {
   }
   const preparedDir = path.join(directory, 'prepared');
   await mkdir(preparedDir, { recursive: true });
-  const inputPath = path.join(directory, `${name}.geojson`);
   const outputPath = path.join(preparedDir, `${name}.geojson`);
+  const metaPath = path.join(preparedDir, `${name}.meta.json`);
+  const existing = await readPreparedSnapshot({ outputPath, metaPath }, snapshot);
+  if (existing) return existing;
+  const inputPath = path.join(directory, `${name}.geojson`);
   const { stdout } = await execute(python, [splitter, inputPath, outputPath], { maxBuffer: 8_000_000 });
   const changes = JSON.parse(stdout);
   const bytes = await readFile(outputPath);
+  const cleanSha256 = sha256(bytes);
   const geojson = JSON.parse(bytes);
   assertDefaultImportGeometry(geojson);
+  await writeFile(metaPath, JSON.stringify({
+    sourceSha256: snapshot.receipt.cleanSha256,
+    cleanSha256,
+    changes,
+  }, null, 2), { mode: 0o600 });
   return {
     geojson,
     receipt: {
       ...snapshot.receipt,
-      cleanSha256: sha256(bytes),
+      cleanSha256,
       accepted: geojson.features.length,
       rejected: 0,
       sourceFeatureCount: snapshot.receipt.accepted,
