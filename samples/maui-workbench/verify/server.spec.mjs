@@ -2,7 +2,7 @@ import { drawPolygon } from './sketch.mjs';
 import { expect, test } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { serverEnv } from '../../../scripts/browser-verification/harness.mjs';
-import { closeOperationsBrowser, prepareOperationsBrowser } from '../../../scripts/browser-verification/state-local.mjs';
+import { closeOperationsBrowser, prepareOperationsBrowser, waitForLiveFeatureQuery } from '../../../scripts/browser-verification/state-local.mjs';
 import { request } from '../../maui-311/verify/fixture.mjs';
 
 let browser;
@@ -65,10 +65,10 @@ async function checkRequestAnalysis(page) {
   await expect(page.locator('#map-status')).toHaveText('205 matching records mapped.');
 }
 
-test('real-server registry links map, table, chart and complete labeled exports', async ({ page }) => {
+test('real-server registry links map, table, chart and complete labeled exports', async ({ page }, info) => {
   const origins = new Set();
   page.on('request', (request) => { if (/^https?:/u.test(request.url())) origins.add(new URL(request.url()).origin); });
-  await page.goto(url());
+  const [queryUrl] = await Promise.all([waitForLiveFeatureQuery(page, bindings.requests), page.goto(url())]);
   await checkRequestAnalysis(page);
   await page.locator('#catalog').selectOption('parcels');
   await expect(page.locator('#connection-status')).toContainText('Parcels connected');
@@ -77,6 +77,7 @@ test('real-server registry links map, table, chart and complete labeled exports'
   expect(JSON.parse(await exported(page, 'geojson')).features.map(({ properties }) => properties.tmk_txt).sort())
     .toEqual(['DEMO-PARCEL-1', 'DEMO-PARCEL-2', 'DEMO-PARCEL-3']);
   expect([...origins].sort()).toEqual([new URL(browser.server.url).origin, new URL(serverEnv().baseUrl).origin].sort());
+  await info.attach('capability:query.features', { body: queryUrl.pathname, contentType: 'text/plain' });
 });
 
 test('real-server unlabelled 311 records cannot produce map or exports', async ({ page }) => {

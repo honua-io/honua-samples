@@ -107,6 +107,9 @@ jobs:
       - name: Run active samples
         run: node scripts/run-samples.mjs --edition ${{ steps.edition.outputs.edition }}
 
+      - name: Verify demo capability and SDK coverage grid
+        run: node scripts/check-demo-coverage.mjs
+
       - name: Install nightly catalog exporters
         if: ${{ !cancelled() && github.event_name == 'schedule' }}
         run: |

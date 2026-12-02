@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { readPixels, serverEnv, settleMapCanvas } from '../../../scripts/browser-verification/harness.mjs';
-import { closeOperationsBrowser, prepareOperationsBrowser } from '../../../scripts/browser-verification/state-local.mjs';
+import { closeOperationsBrowser, prepareOperationsBrowser, waitForLiveFeatureQuery } from '../../../scripts/browser-verification/state-local.mjs';
 import { bridgeFeature, exerciseFeature } from './fixture.mjs';
 
 let browser;
@@ -38,11 +38,11 @@ async function ready(page) {
   await expect(page.locator('body')).toHaveAttribute('data-sample-status', 'pass', { timeout: 60_000 });
 }
 
-test('PW-01/02/03/04: real-server inventory, condition filters, board and exact asset joins', async ({ page }) => {
+test('PW-01/02/03/04: real-server inventory, condition filters, board and exact asset joins', async ({ page }, info) => {
   const origins = new Set();
   page.on('request', (req) => { if (/^https?:/.test(req.url())) origins.add(new URL(req.url()).origin); });
   await page.setViewportSize({ width: 1440, height: 900 });
-  await ready(page);
+  const [queryUrl] = await Promise.all([waitForLiveFeatureQuery(page, browser.bindings.bridges), ready(page)]);
   await expect(page.locator('#map-status')).toContainText('3 records mapped');
   const canvas = page.locator('#map canvas');
   const size = await canvas.boundingBox();
@@ -75,6 +75,7 @@ test('PW-01/02/03/04: real-server inventory, condition filters, board and exact 
   await page.getByLabel('Find record or crew').fill('nonexistent');
   await expect(page.locator('#rows tr')).toHaveCount(0);
   expect([...origins].sort()).toEqual([new URL(browser.server.url).origin, new URL(serverEnv().baseUrl).origin].sort());
+  await info.attach('capability:query.features', { body: queryUrl.pathname, contentType: 'text/plain' });
 });
 
 test('PW-01: missing historical vintage and failed refresh hide the inventory', async ({ page }) => {

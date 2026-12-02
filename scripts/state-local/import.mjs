@@ -122,8 +122,8 @@ export async function stageSnapshot(env, options) {
 }
 
 export function sourceLicense(source) {
-  return { license: source.license === "public-domain" ? "LicenseRef-Hawaii-Statewide-GIS-Public-Domain"
-    : source.license === "CC0_10" ? "CC0-1.0" : source.license ?? undefined,
+  return { license: source.licenseRef ?? (source.license === "public-domain" ? "LicenseRef-Hawaii-Statewide-GIS-Public-Domain"
+    : source.license === "CC0_10" ? "CC0-1.0" : source.license ?? undefined),
     licenseUrl: source.licenseUrl, attribution: source.attribution };
 }
 
@@ -144,7 +144,7 @@ export async function stageVerifiedSnapshot(env, options) {
       layerName: name, serviceName, folderId, srid: 4326, enabled: false,
       ...sourceLicense(source),
       sourceUrl: source.url ?? `https://data.nola.gov/d/${source.id}`,
-      description: `${receipt.dataVintage ? `Data vintage ${receipt.dataVintage}. ` : ""}${receipt.selection.kind}; ${receipt.accepted} accepted, ${receipt.rejected} rejected. SHA-256 ${receipt.cleanSha256}`,
+      description: `${receipt.dataVintage ? `Data vintage ${receipt.dataVintage}. ` : ""}${source.editableCopy ? "Editable managed copy. " : ""}${receipt.selection.kind}; ${receipt.accepted} accepted, ${receipt.rejected} rejected. SHA-256 ${receipt.cleanSha256}`,
     },
   });
   const layer = await publishedLayer(env, { response: published, connection, serviceName });
@@ -152,6 +152,7 @@ export async function stageVerifiedSnapshot(env, options) {
   if (!Number.isInteger(layerId) || layer.enabled !== false) {
     throw new Error("Publish did not confirm a disabled layer; inspect Console before retrying");
   }
-  return { source: name, ...sourceLicense(source), serviceName, folderId, layerId, enabled: false,
+  return { source: name, ...sourceLicense(source), ...(source.editableCopy ? { managedCopy: "editable" } : {}),
+    serviceName, folderId, layerId, enabled: false,
     schema: uploaded.schema ?? "honua_data", table: uploaded.physicalTableName, cleanSha256: receipt.cleanSha256 };
 }

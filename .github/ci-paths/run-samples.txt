@@ -2,7 +2,9 @@
 samples/**
 shared/**
 scripts/run-samples.mjs
+scripts/check-demo-coverage.mjs
 scripts/generate-samples-coverage.mjs
+config/demo-coverage.v1.json
 scripts/lib/**
 scripts/browser-verification/**
 schemas/samples-coverage.v1.schema.json

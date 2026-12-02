@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { readPixels, serverEnv, settleMapCanvas } from '../../../scripts/browser-verification/harness.mjs';
-import { closeOperationsBrowser, prepareOperationsBrowser } from '../../../scripts/browser-verification/state-local.mjs';
+import { closeOperationsBrowser, prepareOperationsBrowser, waitForLiveFeatureQuery } from '../../../scripts/browser-verification/state-local.mjs';
 import { request } from './fixture.mjs';
 
 let browser;
@@ -37,11 +37,11 @@ async function ready(page) {
   await expect(page.locator('body')).toHaveAttribute('data-sample-status', 'pass', { timeout: 60_000 });
 }
 
-test('SR-01/02/03: real-server pagination, filters, metrics, timeline and labeled exports agree', async ({ page }) => {
+test('SR-01/02/03: real-server pagination, filters, metrics, timeline and labeled exports agree', async ({ page }, info) => {
   const requests = [];
   page.on('request', (req) => { if (/^https?:/.test(req.url())) requests.push(new URL(req.url()).origin); });
   await page.setViewportSize({ width: 1440, height: 1000 });
-  await ready(page);
+  const [queryUrl] = await Promise.all([waitForLiveFeatureQuery(page, binding), ready(page)]);
   await expect(page.locator('#load-status')).toContainText('205 exercise requests');
   await expect(page.locator('#map-status')).toContainText('205 exercise requests mapped');
   const canvas = page.locator('#map canvas');
@@ -81,6 +81,7 @@ test('SR-01/02/03: real-server pagination, filters, metrics, timeline and labele
   await page.getByRole('button', { name: 'Show more requests' }).click();
   await expect(page.locator('#rows tr')).toHaveCount(50);
   expect([...new Set(requests)].sort()).toEqual([new URL(server.url).origin, new URL(serverEnv().baseUrl).origin].sort());
+  await info.attach('capability:query.features', { body: queryUrl.pathname, contentType: 'text/plain' });
 });
 
 test('SR-05: unlabelled exercise layer is rejected and retry restores a complete snapshot', async ({ page }) => {

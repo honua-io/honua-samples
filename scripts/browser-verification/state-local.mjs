@@ -44,3 +44,13 @@ export async function closeOperationsBrowser(browser) {
   await browser?.server.close();
   if (browser?.root) await rm(browser.root, { recursive: true, force: true });
 }
+
+export async function waitForLiveFeatureQuery(page, binding) {
+  const base = new URL(serverEnv().baseUrl);
+  const queryPath = new URL(`${binding.layerUrl}/query`).pathname;
+  const response = await page.waitForResponse((candidate) => {
+    const target = new URL(candidate.url());
+    return target.origin === base.origin && target.pathname === queryPath && candidate.ok();
+  });
+  return new URL(response.url());
+}
