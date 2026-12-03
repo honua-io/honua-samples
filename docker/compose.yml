@@ -33,9 +33,6 @@ services:
     environment:
       ASPNETCORE_ENVIRONMENT: Development
       Licensing__Mode: Disabled
-      # Local disposable test stack runs 17 sample suites sequentially from localhost;
-      # disable per-IP rate limiting to match honua-release/e2e/harness/compose.candidate.yml.
-      RateLimiting__Enabled: "false"
       ConnectionStrings__DefaultConnection: "Host=postgres;Database=honua_dev;Username=honua_user;Password=honua_password"
       HONUA_ADMIN_PASSWORD: "${HONUA_ADMIN_PASSWORD:-quickstart-admin-password}"
       Security__ConnectionEncryption__MasterKey: "${HONUA_CONNECTION_ENCRYPTION_MASTER_KEY:-honua-samples-ci-master-key-0123456789}"
