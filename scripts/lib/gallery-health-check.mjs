@@ -137,7 +137,10 @@ export const UNVERIFIED = 'unverified: ';
 const stalls = (status) => status.startsWith(UNVERIFIED) && (RETRIED_STATUSES.some((code) => status === `${UNVERIFIED}HTTP ${code}`) || OUTSIDE_TRANSPORT.test(status));
 const RETRIED_STATUSES = [429, 503];
 const OUTSIDE_TRANSPORT = /ECONNRESET|ETIMEDOUT|Timeout \d+ms exceeded/;
-const isOutsideUnverifiedStatus = (code) => code === 403 || code === 429 || code >= 500;
+const BOT_WALL = 403;
+const RATE_LIMITED = 429;
+const FIRST_SERVER_ERROR = 500;
+const isOutsideUnverifiedStatus = (code) => code === BOT_WALL || code === RATE_LIMITED || code >= FIRST_SERVER_ERROR;
 const isHonuaHost = (hostname) => hostname === 'honua.io' || hostname.endsWith('.honua.io');
 
 function retryDelayMs(response) {

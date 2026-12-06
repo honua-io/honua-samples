@@ -2,8 +2,8 @@
 // Fails when a sample, or shared code a sample loads, imports an @honua/*
 // subpath that the package's npm `latest` release does not export. Samples pin
 // their SDK with a lockfile, so their own builds stay green after a release
-// drops a subpath; this check tells us the code readers copy no longer works on
-// a fresh install.
+// drops a subpath; this check fails when the code readers copy would not
+// resolve on a fresh install.
 
 import { readdir, readFile } from "node:fs/promises";
 import path from "node:path";
@@ -59,16 +59,14 @@ async function sourceFiles(directory) {
   return files;
 }
 
+async function fileImports(file) {
+  const specifiers = honuaSpecifiers(await readFile(file, "utf8"));
+  return specifiers.map((specifier) => ({ file: path.relative(root, file), specifier }));
+}
+
 async function sampleImports() {
-  const imports = [];
-  for (const sourceRoot of SOURCE_ROOTS) {
-    for (const file of await sourceFiles(path.join(root, sourceRoot))) {
-      for (const specifier of honuaSpecifiers(await readFile(file, "utf8"))) {
-        imports.push({ file: path.relative(root, file), specifier });
-      }
-    }
-  }
-  return imports;
+  const files = (await Promise.all(SOURCE_ROOTS.map((sourceRoot) => sourceFiles(path.join(root, sourceRoot))))).flat();
+  return (await Promise.all(files.map(fileImports))).flat();
 }
 
 async function latestExportMap(packageName) {
