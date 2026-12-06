@@ -52,7 +52,7 @@ under the layer; otherwise it keeps a plain background and says so.
 | Parameter | Default | Meaning |
 | --- | --- | --- |
 | `baseUrl` | `https://demo.honua.io` | Honua server to query. |
-| `service` | `maui-place-names` | FeatureServer service name. |
+| `service` | `maui-place-names` | FeatureServer service name; a service in a folder is `folder/service`. |
 | `layer` | `6` | Layer id within the service. |
 | `where` | `1=1` | Query filter. |
 | `labelField` | `name` | Attribute shown as the popup title; a dotted path reads a nested value. |
