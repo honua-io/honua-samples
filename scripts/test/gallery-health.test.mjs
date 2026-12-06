@@ -108,6 +108,8 @@ test('nightly reporter reuses one issue, closes on recovery and reopens on incom
   }
 });
 
+const outsideLinkStatus = (code) => code === 200 ? 'ok' : code >= 500 ? `${UNVERIFIED}HTTP ${code}` : `HTTP ${code}`;
+
 for (const headStatus of [403, 404, 405, 501]) {
   for (const getStatus of [200, 404, 500]) {
     test(`link check resolves HEAD ${headStatus} through GET ${getStatus}`, async () => {
@@ -120,7 +122,7 @@ for (const headStatus of [403, 404, 405, 501]) {
         head: async () => { calls.push('HEAD'); return response(headStatus, 'HEAD'); },
         get: async () => { calls.push('GET'); return response(getStatus, 'GET'); },
       };
-      assert.equal(await resolveLink(request, 'https://example.org/download'), getStatus === 200 ? 'ok' : `HTTP ${getStatus}`);
+      assert.equal(await resolveLink(request, 'https://example.org/download'), outsideLinkStatus(getStatus));
       assert.deepEqual(calls, ['HEAD', 'dispose HEAD', 'GET', 'dispose GET']);
     });
   }
@@ -132,7 +134,7 @@ for (const status of [200, 401, 500]) {
       head: async () => ({ status: () => status, ok: () => status === 200, dispose: async () => {} }),
       get: async () => assert.fail('unexpected GET retry'),
     };
-    assert.equal(await resolveLink(request, 'https://example.org/download'), status === 200 ? 'ok' : `HTTP ${status}`);
+    assert.equal(await resolveLink(request, 'https://example.org/download'), outsideLinkStatus(status));
   });
 }
 
@@ -143,9 +145,16 @@ test('an outside bot wall (403 on HEAD and GET) is unverified, not broken', asyn
   assert.equal(await resolveLink(request, 'https://www.npmjs.com/package/x'), `${UNVERIFIED}HTTP 403`);
 });
 
-test('a 403, 429 or 503 from a Honua host stays a broken link', async () => {
+test('an outside server error is unverified, not broken', async () => {
+  for (const code of [500, 502, 504]) {
+    const request = { head: async () => stubResponse(code), get: async () => stubResponse(code) };
+    assert.equal(await resolveLink(request, 'https://county.example.gov/search.aspx'), `${UNVERIFIED}HTTP ${code}`);
+  }
+});
+
+test('a 403, 429 or 5xx from a Honua host stays a broken link', async () => {
   for (const url of ['https://honua.io/demo.html', 'https://samples.honua.io/x/']) {
-    for (const code of [403, 429, 503]) {
+    for (const code of [403, 429, 500, 503]) {
       const request = { head: async () => stubResponse(code), get: async () => stubResponse(code) };
       assert.equal(await resolveLink(request, url, { wait: async () => {} }), `HTTP ${code}`);
     }
