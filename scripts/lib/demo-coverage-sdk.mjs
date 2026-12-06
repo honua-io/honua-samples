@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { readdir, readFile, stat } from 'node:fs/promises';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { listSourceFiles } from './source-files.mjs';
 
 const SOURCE_EXTENSIONS = new Set(['.js', '.mjs', '.ts', '.tsx', '.html']);
 
@@ -9,24 +10,9 @@ async function readJson(filePath) {
   return JSON.parse(await readFile(filePath, 'utf8'));
 }
 
-async function listFiles(directory, extensions) {
-  const found = [];
-  const entries = await readdir(directory, { withFileTypes: true }).catch(() => []);
-  for (const entry of entries) {
-    if (entry.name === 'node_modules') continue;
-    const fullPath = path.join(directory, entry.name);
-    if (entry.isDirectory()) {
-      found.push(...(await listFiles(fullPath, extensions)));
-    } else if (extensions.has(path.extname(entry.name))) {
-      found.push(fullPath);
-    }
-  }
-  return found;
-}
-
 async function collectDemoText(repoRoot, demo) {
   const sampleDir = path.join(repoRoot, 'samples', demo);
-  const srcFiles = await listFiles(path.join(sampleDir, 'src'), SOURCE_EXTENSIONS);
+  const srcFiles = await listSourceFiles(path.join(sampleDir, 'src'), { extensions: SOURCE_EXTENSIONS });
   const rootEntries = await readdir(sampleDir, { withFileTypes: true });
   const htmlFiles = rootEntries
     .filter((entry) => entry.isFile() && entry.name.endsWith('.html'))
@@ -34,7 +20,7 @@ async function collectDemoText(repoRoot, demo) {
   const sourceContents = await Promise.all([...srcFiles, ...htmlFiles].map((file) => readFile(file, 'utf8')));
   const distDir = path.join(sampleDir, 'dist');
   const hasDist = Boolean(await stat(distDir).catch(() => null));
-  const distFiles = hasDist ? await listFiles(distDir, new Set(['.html', '.js', '.mjs'])) : [];
+  const distFiles = hasDist ? await listSourceFiles(distDir, { extensions: new Set(['.html', '.js', '.mjs']) }) : [];
   const distContents = await Promise.all(distFiles.map((file) => readFile(file, 'utf8')));
   return {
     sourceText: sourceContents.join('\n'),

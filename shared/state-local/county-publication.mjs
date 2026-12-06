@@ -49,7 +49,7 @@ async function countyToggle(state) {
 
 async function countyPublicationApi(state) {
   if (state.publicationApi) return state.publicationApi;
-  const api = await import('@honua/sdk-js/export');
+  const api = await import('@honua/sdk-js/admin');
   return { openPublication: api.openPublication, publicationSource: api.publicationSource };
 }
 

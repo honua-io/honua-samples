@@ -3,7 +3,6 @@
 import {
   type HonuaClient,
   HonuaGeocodingClient,
-  QueryBuilder,
   connect,
   geoServicesGeometryToGeoJSON,
   point,
@@ -104,14 +103,11 @@ export async function parcelByTmk(config: ViewerConfig, digits: string, signal: 
   const where = tmkWhere(digits);
   if (DISPLAY_SNAPSHOT) return displayParcelByTmk(config.parcelsUrl, digits, signal);
   const { client, serviceId, layerId, fields, idField } = await layer(config.parcelsUrl);
-  const response = await QueryBuilder.for(client, serviceId, layerId)
-    .where(where)
-    .outFields(idField, ...parcelFields(fields))
-    .returnGeometry(true)
-    .limit(2)
-    .extraParams({ outSR: 4326 })
-    .signal(signal)
-    .run();
+  const response = await client.queryFeatures({
+    serviceId, layerId, where,
+    outFields: [idField, ...parcelFields(fields)],
+    returnGeometry: true, resultRecordCount: 2, extraParams: { outSR: 4326 }, signal,
+  });
   const feature = response.features?.[0];
   return feature ? toParcel(feature, idField) : null;
 }
@@ -120,9 +116,11 @@ export async function parcelByTmk(config: ViewerConfig, digits: string, signal: 
 export async function parcelById(config: ViewerConfig, id: string | number, signal: AbortSignal): Promise<Parcel | null> {
   if (DISPLAY_SNAPSHOT) return displayParcelById(config.parcelsUrl, id, signal);
   const { client, serviceId, layerId, fields, idField } = await layer(config.parcelsUrl);
-  const response = await QueryBuilder.for(client, serviceId, layerId)
-    .objectIds(String(id)).outFields(idField, ...parcelFields(fields))
-    .returnGeometry(true).limit(1).extraParams({ outSR: 4326 }).signal(signal).run();
+  const response = await client.queryFeatures({
+    serviceId, layerId, objectIds: String(id),
+    outFields: [idField, ...parcelFields(fields)],
+    returnGeometry: true, resultRecordCount: 1, extraParams: { outSR: 4326 }, signal,
+  });
   const feature = response.features?.[0];
   return feature ? toParcel(feature, idField) : null;
 }
@@ -132,17 +130,12 @@ export async function parcelAtPoint(config: ViewerConfig, lngLat: readonly [numb
   if (DISPLAY_SNAPSHOT) return displayParcelAtPoint(config.parcelsUrl, lngLat, signal);
   const { client, serviceId, layerId, fields, idField } = await layer(config.parcelsUrl);
   const filter = point(lngLat[0], lngLat[1], { wkid: 4326 });
-  const response = await QueryBuilder.for(client, serviceId, layerId)
-    .where("1=1")
-    .geometry(filter.geometry)
-    .geometryType(filter.geometryType)
-    .spatialRel("esriSpatialRelIntersects")
-    .outFields(idField, ...parcelFields(fields))
-    .returnGeometry(true)
-    .limit(1)
-    .extraParams({ outSR: 4326 })
-    .signal(signal)
-    .run();
+  const response = await client.queryFeatures({
+    serviceId, layerId, where: "1=1",
+    geometry: filter.geometry, geometryType: filter.geometryType, spatialRel: "esriSpatialRelIntersects",
+    outFields: [idField, ...parcelFields(fields)],
+    returnGeometry: true, resultRecordCount: 1, extraParams: { outSR: 4326 }, signal,
+  });
   const feature = response.features?.[0];
   return feature ? toParcel(feature, idField) : null;
 }
@@ -166,19 +159,12 @@ export async function candidatesFor(
   // Advance by what the server returned: a layer capped below pageSize still
   // pages through every candidate instead of skipping the gap.
   for (let offset = 0, pages = 0; ; pages += 1) {
-    const response = await QueryBuilder.for(client, serviceId, layerId)
-      .where("1=1")
-      .geometry(filter.geometry)
-      .geometryType(filter.geometryType)
-      .spatialRel("esriSpatialRelIntersects")
-      .outFields(...outFields)
-      .returnGeometry(true)
-      .offset(offset)
-      .limit(pageSize)
-      .extraParams({ outSR: 4326 })
-      .method("POST")
-      .signal(options.signal)
-      .run();
+    const response = await client.queryFeatures({
+      serviceId, layerId, where: "1=1",
+      geometry: filter.geometry, geometryType: filter.geometryType, spatialRel: "esriSpatialRelIntersects",
+      outFields, returnGeometry: true, resultOffset: offset, resultRecordCount: pageSize,
+      extraParams: { outSR: 4326 }, method: "POST", signal: options.signal,
+    });
     for (const feature of response.features ?? []) {
       const geometry = geoServicesGeometryToGeoJSON(feature.geometry ?? null);
       const code = feature.attributes[options.code];

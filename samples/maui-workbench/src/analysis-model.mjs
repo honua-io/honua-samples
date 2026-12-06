@@ -1,7 +1,7 @@
 import { connect } from '@honua/sdk-js';
 import { geoServicesGeometryToGeoJSON } from '@honua/sdk-js/geometry';
 import { createHonuaFeatureTable } from '@honua/app-platform/web-components';
-import { createFilterRegistry, projectFilterRegistryToQuery } from '@honua/sdk-js/filter-registry';
+import { createFilterRegistry, projectFilterRegistryToQuery } from '@honua/sdk-js/runtime';
 import { namedBindings } from '../../../shared/state-local/binding.mjs';
 import { assertExerciseProvenance } from '../../../shared/state-local/exercise-provenance.mjs';
 import { spatialClause } from './analysis-spatial.mjs';

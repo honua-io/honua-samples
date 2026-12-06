@@ -18,12 +18,14 @@ test.describe.configure({ mode: "serial" });
 
 let fixture;
 let service;
+let folderedService;
 let staticServer;
 
 test.beforeAll(async ({}, testInfo) => {
   testInfo.setTimeout(120_000);
   fixture = await loadFixture();
   service = await seedFeatureService({ prefix: "pw-maplibre-fs", allowAnonymous: true });
+  folderedService = await seedFeatureService({ prefix: "pw-maplibre-fs-folder", allowAnonymous: true, department: "Planning" });
   staticServer = await startStaticServer({ rootDir: SAMPLES_DIR, port: BROWSER_ORIGIN_PORT });
 });
 
@@ -62,6 +64,16 @@ test("draws the fixture layer, fits it, and opens a popup on click", async ({ pa
   await page.mouse.click(box.x + x, box.y + y);
   await expect(page.locator(".maplibregl-popup .popup-title")).toHaveText(first.name);
   await page.screenshot({ path: testInfo.outputPath("maplibre-featureserver-layer-fixture.png") });
+});
+
+test("draws a layer from a service in a folder", async ({ page }) => {
+  expect(folderedService.servicePath).toContain("/");
+  await page.goto(
+    pageUrl({ baseUrl: serverEnv().baseUrl, service: folderedService.servicePath, layer: String(folderedService.layerId), labelField: "name", basemap: "none" }),
+  );
+  await expect(page.locator("body")).toHaveAttribute("data-sample-status", "pass", { timeout: 30_000 });
+  await expect(page.locator("body")).toHaveAttribute("data-feature-count", String(fixture.count));
+  await expect(page.locator("#requests")).toContainText(`${folderedService.layerUrl}/query?`);
 });
 
 test("reports a missing service with the server's error message", async ({ page }) => {
