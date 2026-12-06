@@ -5,9 +5,11 @@
 // drops a subpath; this check fails when the code readers copy would not
 // resolve on a fresh install.
 
-import { readdir, readFile } from "node:fs/promises";
+import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+
+import { listSourceFiles } from "./lib/source-files.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const SOURCE_ROOTS = ["samples", "shared"];
@@ -48,24 +50,13 @@ export function unresolvedImports(imports, exportMaps) {
   });
 }
 
-async function sourceFiles(directory) {
-  const files = [];
-  for (const entry of await readdir(directory, { withFileTypes: true })) {
-    if (SKIPPED_DIRECTORIES.has(entry.name)) continue;
-    const full = path.join(directory, entry.name);
-    if (entry.isDirectory()) files.push(...(await sourceFiles(full)));
-    else if (SOURCE_EXTENSIONS.has(path.extname(entry.name))) files.push(full);
-  }
-  return files;
-}
-
 async function fileImports(file) {
   const specifiers = honuaSpecifiers(await readFile(file, "utf8"));
   return specifiers.map((specifier) => ({ file: path.relative(root, file), specifier }));
 }
 
 async function sampleImports() {
-  const files = (await Promise.all(SOURCE_ROOTS.map((sourceRoot) => sourceFiles(path.join(root, sourceRoot))))).flat();
+  const files = (await Promise.all(SOURCE_ROOTS.map((sourceRoot) => listSourceFiles(path.join(root, sourceRoot), { extensions: SOURCE_EXTENSIONS, skippedDirectories: SKIPPED_DIRECTORIES })))).flat();
   return (await Promise.all(files.map(fileImports))).flat();
 }
 
