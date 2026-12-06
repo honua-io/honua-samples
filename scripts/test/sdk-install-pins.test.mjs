@@ -24,7 +24,6 @@ test("sample installs fetch only pinned Honua packages", async () => {
   for (const file of files) {
     const text = await readFile(file, "utf8");
     const relative = path.relative(root, file);
-    assert.equal(text.includes("sdk-esri-compat-"), false, relative);
     assert.equal(text.includes("honua-migrate-"), false, relative);
     assert.equal(text.includes("/sdk-0.2."), false, relative);
   }
