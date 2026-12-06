@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { collectAnalysisExport, encodeAnalysisExport } from '../src/analysis-export.mjs';
 import { analysisBindings, catalogs, validatedAnalysisSource, queryAnalysisMap, queryStatusChart, setAnalysisFilter } from '../src/analysis-model.mjs';
-import { createFilterRegistry } from '@honua/sdk-js/filter-registry';
+import { createFilterRegistry } from '@honua/sdk-js/runtime';
 
 const row = (id) => ({ attributes: { objectid: id, status: 'exercise_open' }, geometry: { x: -156.4, y: 20.85 } });
 function model(query, count = 2) {

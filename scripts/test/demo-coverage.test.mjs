@@ -207,7 +207,7 @@ test('SDK coverage grid rejects unregistered tags, excluded components, bad expo
       grid: {
         sdk: {
           components: [],
-          entryPoints: [{ package: '@honua/sdk-js', exportPath: './pmtiles', demos: ['demo-one'] }],
+          entryPoints: [{ package: '@honua/sdk-js', exportPath: './cloud-native', demos: ['demo-one'] }],
         },
       },
     }),

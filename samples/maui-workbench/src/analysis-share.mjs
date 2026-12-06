@@ -1,4 +1,4 @@
-import { parseInteractionQueryState, serializeInteractionQueryState } from '@honua/sdk-js/interactions';
+import { parseInteractionQueryState, serializeInteractionQueryState } from '@honua/sdk-js/runtime';
 import { analysisBindings, catalogs } from './analysis-model.mjs';
 import { dateRangeClauses } from './analysis-query.mjs';
 import { spatialClause } from './analysis-spatial.mjs';

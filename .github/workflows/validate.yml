@@ -64,6 +64,9 @@ jobs:
       - name: Verify every pinned SDK producer acquisition still resolves
         run: node scripts/validate-producer-lock-resolution.mjs
 
+      - name: Resolve every sample @honua/* import against the latest npm releases
+        run: node scripts/check-sdk-import-subpaths.mjs
+
       - name: Validate release certification dossiers and generated outputs
         run: node scripts/release-certification.mjs check
 

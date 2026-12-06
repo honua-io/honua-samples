@@ -18,8 +18,8 @@ its number (TMK on Maui), by street address or by clicking it on the map, and se
 - a link to that parcel you can copy and share;
 - a linked, paged parcel table and attribute inspection panel, with exact TMK filtering and bounded exports.
 
-It is a Vite app built on the published Honua JavaScript SDK (`@honua/sdk-js@0.4.0`) and
-application platform (`@honua/app-platform@0.4.0`), both pinned in `package-lock.json`, running on public Maui County demo data. It is not affiliated with the County of Maui.
+It is a Vite app built on the published Honua JavaScript SDK (`@honua/sdk-js@0.7.0`) and
+application platform (`@honua/app-platform@0.7.0`), both pinned in `package-lock.json`, running on public Maui County demo data. It is not affiliated with the County of Maui.
 
 | | |
 | --- | --- |
@@ -27,7 +27,7 @@ application platform (`@honua/app-platform@0.4.0`), both pinned in `package-lock
 | Level | Intermediate |
 | Time | About 20 minutes |
 | Prerequisites | Node.js 22.12 or later, a modern web browser, internet access |
-| Libraries | `@honua/sdk-js` and `@honua/app-platform` 0.4.0, `maplibre-gl` 6.4.1, `pmtiles` 4.5.0, `@fontsource` Public Sans 5.3.0 and Source Serif 4 5.3.1 |
+| Libraries | `@honua/sdk-js` and `@honua/app-platform` 0.7.0, `maplibre-gl` 6.4.1, `pmtiles` 4.5.0, `@fontsource` Public Sans 5.3.0 and Source Serif 4 5.3.1 |
 
 ## Data sources and freshness
 
@@ -84,9 +84,9 @@ hosting artifact. The normal build still writes the live application to `dist/`.
 
 | File | Job |
 | --- | --- |
-| `src/data.ts` | `connect()` discovers each FeatureServer layer with a client whose `fetchFn` is the request logger. `QueryBuilder` then runs the TMK lookup (`where=tmk_txt='<9 digits>'`), the point identify for a map click or a geocoded address, and the zoning and flood candidate queries, sent as `POST` with the parcel polygon as `geometry`. |
+| `src/data.ts` | `connect()` discovers each FeatureServer layer with a client whose `fetchFn` is the request logger. `client.queryFeatures` then runs the TMK lookup (`where=tmk_txt='<9 digits>'`), the point identify for a map click or a geocoded address, and the zoning and flood candidate queries, sent as `POST` with the parcel polygon as `geometry`. |
 | `src/overlap.ts` | Converts the Esri JSON answers to GeoJSON, groups polygons by `zone_code` / `fld_zone`, merges each group with `union`, clips it to the parcel with `intersect` and measures it with `area` (geodesic m²), all from `@honua/sdk-js/geometry`. |
-| `src/map.ts` | MapLibre draws the server's Protomaps basemap and the parcel outlines from the static PMTiles archive `maui-parcels-static`, mounted with `registerPmtilesSource` from `@honua/sdk-js/pmtiles` and the `pmtiles` protocol. The selected parcel is a filter on those tiles. |
+| `src/map.ts` | MapLibre draws the server's Protomaps basemap and the parcel outlines from the static PMTiles archive `maui-parcels-static`, mounted with `registerPmtilesSource` from `@honua/sdk-js/cloud-native` and the `pmtiles` protocol. The selected parcel is a filter on those tiles. |
 | `src/buildings.ts` | The 2D/3D control uses the published SDK's `scene-workspace` extrusion adapter and Overture building PMTiles on the same server. |
 | `src/tmk.ts` | TMK input: spaces, `-`, `:` and `.` are stripped and only `^[0-9]{9}$` is accepted, so `2-1-5-010:077` searches `215010077`. Anything else shows "Not a valid TMK" and sends no request. |
 | `src/parcel-browser.ts` | Public SDK application context, feature table and inspection components. Loads 25 rows per page, exports at most 100 filtered CSV rows or one selected parcel re-queried by stable ID as GeoJSON. Export authorization is limited to the public demo layer (or the local fixture in fixture mode); custom sources must supply their own policy. |
@@ -108,7 +108,7 @@ identify and overlap math. The local fixture draws its synthetic polygons from a
 
 The planning-layer controls show zoning and high-risk flood candidates for the selected parcel, using the same queries as the results panel. They do not download the full datasets.
 
-The viewer passes explicit attribute fields for inspection. `@honua/app-platform` 0.4.0 selects a table row on any pointerdown, which would let a touch scroll that starts on a row select it, so touch and pen presses select only on a completed tap; mouse and keyboard selection are the component's own.
+The viewer passes explicit attribute fields for inspection. `@honua/app-platform` selects a table row on any pointerdown, which would let a touch scroll that starts on a row select it, so touch and pen presses select only on a completed tap; mouse and keyboard selection are the component's own.
 
 ### Address search
 
@@ -141,7 +141,7 @@ licensed under [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/).
 The archive's `render_height` uses the reported height, floors × 3 metres, or a 4 metre fallback;
 the 3D view displays this limitation. These are contextual estimates, not surveyed elevations.
 The extrusion layer comes from `@honua/app-platform/scene-workspace`, and the parcel table and
-inspection panel from `@honua/app-platform/web-components`; `@honua/sdk-js` 0.4.0 no longer exports
+inspection panel from `@honua/app-platform/web-components`; `@honua/sdk-js` does not export
 either. The two packages declare the shared source contract separately, so `src/parcel-browser.ts`
 hands the SDK source to the application platform through one typed adapter.
 

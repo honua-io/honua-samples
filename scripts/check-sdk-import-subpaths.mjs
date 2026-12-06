@@ -1,0 +1,83 @@
+#!/usr/bin/env node
+// Fails when a sample, or shared code a sample loads, imports an @honua/*
+// subpath that the package's npm `latest` release does not export. Samples pin
+// their SDK with a lockfile, so their own builds stay green after a release
+// drops a subpath; this check tells us the code readers copy no longer works on
+// a fresh install.
+
+import { readdir, readFile } from "node:fs/promises";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+const SOURCE_ROOTS = ["samples", "shared"];
+const SOURCE_EXTENSIONS = new Set([".ts", ".tsx", ".mts", ".js", ".mjs", ".jsx", ".html"]);
+const SKIPPED_DIRECTORIES = new Set(["node_modules", ".git", "dist", "dist-fixture", "vendor"]);
+const SPECIFIER = /(?:\bfrom\s*|\bimport\s*\(\s*|\bimport\s+)["'](@honua\/[^"']+)["']/g;
+
+/** Split `@honua/name/sub/path` into the package and its export key (`.` or `./sub/path`). */
+export function splitSpecifier(specifier) {
+  const [scope, name, ...rest] = specifier.split("/");
+  return { packageName: `${scope}/${name}`, exportKey: rest.length ? `./${rest.join("/")}` : "." };
+}
+
+/** Every `@honua/*` import specifier in a source text. */
+export function honuaSpecifiers(text) {
+  return [...new Set([...text.matchAll(SPECIFIER)].map((match) => match[1]))];
+}
+
+/** Imports whose export key is missing from the package's export map. */
+export function unresolvedImports(imports, exportMaps) {
+  return imports.filter(({ specifier }) => {
+    const { packageName, exportKey } = splitSpecifier(specifier);
+    const exportsMap = exportMaps.get(packageName);
+    return !exportsMap || !Object.hasOwn(exportsMap, exportKey);
+  });
+}
+
+async function sourceFiles(directory) {
+  const files = [];
+  for (const entry of await readdir(directory, { withFileTypes: true })) {
+    if (SKIPPED_DIRECTORIES.has(entry.name)) continue;
+    const full = path.join(directory, entry.name);
+    if (entry.isDirectory()) files.push(...(await sourceFiles(full)));
+    else if (SOURCE_EXTENSIONS.has(path.extname(entry.name))) files.push(full);
+  }
+  return files;
+}
+
+async function sampleImports() {
+  const imports = [];
+  for (const sourceRoot of SOURCE_ROOTS) {
+    for (const file of await sourceFiles(path.join(root, sourceRoot))) {
+      for (const specifier of honuaSpecifiers(await readFile(file, "utf8"))) {
+        imports.push({ file: path.relative(root, file), specifier });
+      }
+    }
+  }
+  return imports;
+}
+
+async function latestExportMap(packageName) {
+  const response = await fetch(`https://registry.npmjs.org/${packageName}/latest`);
+  if (!response.ok) throw new Error(`${packageName}: npm registry answered HTTP ${response.status}`);
+  const manifest = await response.json();
+  return { version: manifest.version, exportsMap: manifest.exports ?? { ".": manifest.main ?? "index.js" } };
+}
+
+async function main() {
+  const imports = await sampleImports();
+  const packageNames = [...new Set(imports.map(({ specifier }) => splitSpecifier(specifier).packageName))];
+  const exportMaps = new Map();
+  for (const packageName of packageNames) {
+    const { version, exportsMap } = await latestExportMap(packageName);
+    exportMaps.set(packageName, exportsMap);
+    console.log(`${packageName}@${version}: ${Object.keys(exportsMap).length} export paths`);
+  }
+  const misses = unresolvedImports(imports, exportMaps);
+  for (const { file, specifier } of misses) console.error(`${file}: ${specifier} is not exported by the latest release`);
+  if (misses.length) process.exit(1);
+  console.log(`${imports.length} @honua/* imports resolve against the latest releases.`);
+}
+
+if (process.argv[1] === fileURLToPath(import.meta.url)) await main();
