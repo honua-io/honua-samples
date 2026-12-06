@@ -161,8 +161,10 @@ export async function resolveLink(request, url, { wait = (ms) => new Promise((re
       response = await request.get(url, { timeout: 15_000 });
     }
     const code = response.status();
+    // Classify by the host that answered: an outside link may redirect to a Honua host.
+    const answeringUrl = response.url?.() || url;
     const status = response.ok() ? 'ok'
-      : isOutsideUnverifiedStatus(code) && !isHonuaHost(new URL(url).hostname) ? `${UNVERIFIED}HTTP ${code}`
+      : isOutsideUnverifiedStatus(code) && !isHonuaHost(new URL(answeringUrl).hostname) ? `${UNVERIFIED}HTTP ${code}`
         : `HTTP ${code}`;
     await response.dispose();
     return status;

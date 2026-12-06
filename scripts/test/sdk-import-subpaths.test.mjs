@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { honuaSpecifiers, splitSpecifier, unresolvedImports } from "../check-sdk-import-subpaths.mjs";
+import { exportTarget, honuaSpecifiers, splitSpecifier, unresolvedImports } from "../check-sdk-import-subpaths.mjs";
 
 test("splits a specifier into its package and export key", () => {
   assert.deepEqual(splitSpecifier("@honua/sdk-js"), { packageName: "@honua/sdk-js", exportKey: "." });
@@ -36,4 +36,14 @@ test("reports imports the export map does not contain", () => {
     { file: "d.mjs", specifier: "@honua/unknown" },
   ];
   assert.deepEqual(unresolvedImports(imports, exportMaps).map(({ file }) => file), ["b.mjs", "d.mjs"]);
+});
+
+test("resolves subpath patterns and treats null targets as blocked", () => {
+  const exportsMap = { "./features/*": "./dist/features/*.js", "./features/internal/*": null, "./legacy": null };
+  assert.equal(exportTarget(exportsMap, "./features/map"), "./dist/features/*.js");
+  assert.equal(exportTarget(exportsMap, "./features/internal/x"), null);
+  assert.equal(exportTarget(exportsMap, "./legacy"), null);
+  assert.equal(exportTarget(exportsMap, "./other"), undefined);
+  const imports = [{ file: "a.mjs", specifier: "@honua/sdk-js/features/map" }, { file: "b.mjs", specifier: "@honua/sdk-js/legacy" }];
+  assert.deepEqual(unresolvedImports(imports, new Map([["@honua/sdk-js", exportsMap]])).map(({ file }) => file), ["b.mjs"]);
 });

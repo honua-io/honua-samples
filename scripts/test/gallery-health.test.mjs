@@ -152,6 +152,12 @@ test('an outside server error is unverified, not broken', async () => {
   }
 });
 
+test('an outside link that redirects to a failing Honua host stays broken', async () => {
+  const redirected = { ...stubResponse(502), url: () => 'https://demo.honua.io/rest/services' };
+  const request = { head: async () => redirected, get: async () => redirected };
+  assert.equal(await resolveLink(request, 'https://bit.example/short'), 'HTTP 502');
+});
+
 test('a 403, 429 or 5xx from a Honua host stays a broken link', async () => {
   for (const url of ['https://honua.io/demo.html', 'https://samples.honua.io/x/']) {
     for (const code of [403, 429, 500, 503]) {

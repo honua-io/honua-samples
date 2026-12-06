@@ -26,12 +26,25 @@ export function honuaSpecifiers(text) {
   return [...new Set([...text.matchAll(SPECIFIER)].map((match) => match[1]))];
 }
 
-/** Imports whose export key is missing from the package's export map. */
+/** The export map's target for a key, matching `*` subpath patterns; null means the key is blocked. */
+export function exportTarget(exportsMap, exportKey) {
+  if (Object.hasOwn(exportsMap, exportKey)) return exportsMap[exportKey];
+  const patterns = Object.keys(exportsMap)
+    .filter((key) => key.includes("*"))
+    .sort((left, right) => right.indexOf("*") - left.indexOf("*") || right.length - left.length);
+  for (const pattern of patterns) {
+    const [prefix, suffix] = pattern.split("*");
+    if (exportKey.startsWith(prefix) && exportKey.endsWith(suffix) && exportKey.length >= pattern.length - 1) return exportsMap[pattern];
+  }
+  return undefined;
+}
+
+/** Imports the package's export map does not resolve. */
 export function unresolvedImports(imports, exportMaps) {
   return imports.filter(({ specifier }) => {
     const { packageName, exportKey } = splitSpecifier(specifier);
     const exportsMap = exportMaps.get(packageName);
-    return !exportsMap || !Object.hasOwn(exportsMap, exportKey);
+    return !exportsMap || exportTarget(exportsMap, exportKey) == null;
   });
 }
 
