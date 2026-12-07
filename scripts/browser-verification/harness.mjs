@@ -112,7 +112,7 @@ export function uploadFixture(options) {
 }
 
 export function replaceFixture(options) {
-  return importFixture({ ...options, importFields: { OverwriteExisting: 'true' } });
+  return importFixture({ ...options, importFields: { LoadMode: 'Replace' } });
 }
 
 async function importFixture({ fixture, tableName, importFields = {} }) {

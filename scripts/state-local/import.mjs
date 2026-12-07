@@ -99,7 +99,7 @@ export async function uploadSnapshotTable(env, snapshot) {
   const request = snapshot.sourceUrl ? {
     apiPath: "/api/v1/admin/import/upload-url",
     body: { sourceUrl: snapshot.sourceUrl, fileName: "snapshot.geojson", tableName: snapshot.tableName,
-      overwriteExisting: false, sourceSrid: 4326, targetSrid: 4326 },
+      loadMode: "CreateOnly", sourceSrid: 4326, targetSrid: 4326 },
   } : { apiPath: "/api/v1/admin/import/upload", body: snapshotForm(snapshot) };
   const uploaded = await completedUpload(env, await adminFetch(env, { method: "POST", ...request }), snapshot);
   if (uploaded?.featureCount !== snapshot.geojson.features.length || !uploaded.physicalTableName) {
