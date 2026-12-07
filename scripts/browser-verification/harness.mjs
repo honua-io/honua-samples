@@ -112,7 +112,7 @@ export function uploadFixture(options) {
 }
 
 export function replaceFixture(options) {
-  return importFixture({ ...options, importFields: { OverwriteExisting: 'true' } });
+  return importFixture({ ...options, importFields: { LoadMode: 'Replace' } });
 }
 
 async function importFixture({ fixture, tableName, importFields = {} }) {
@@ -178,9 +178,10 @@ export async function seedFeatureService({ prefix, allowAnonymous, protocols = [
   const serviceUrl = `${env.baseUrl}/rest/services/${servicePath}/FeatureServer`;
   const headers = allowAnonymous ? undefined : { "X-API-Key": env.adminApiKey };
   const layerId = await waitForLayerIndex(serviceUrl, published.data, headers);
+  const storageLayerId = published.data.storageLayerId ?? layerId;
   const layerUrl = `${serviceUrl}/${layerId}`;
   await waitForFeatureServer({ env, layerUrl, allowAnonymous, expectedCount: fixture.count });
-  return { serviceName, servicePath, layerId, layerName, serviceUrl, layerUrl, allowAnonymous, tableName };
+  return { serviceName, servicePath, layerId, storageLayerId, layerName, serviceUrl, layerUrl, allowAnonymous, tableName };
 }
 
 /** Resolve a department folder the way the state-local recipe does: by its exact Console title. */

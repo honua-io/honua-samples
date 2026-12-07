@@ -1,8 +1,8 @@
 # Composed stack for the headless sample runner (see scripts/run-samples.mjs
 # and .github/workflows/run-samples.yml).
 #
-# The default is the 2026.1-rc.2 candidate image nightly-aot-786dc6e
-# (multi-arch index sha256:f3010ae6…, honua-server 786dc6e),
+# The default is the certified nightly image nightly-aot-8495630
+# (multi-arch index sha256:e5d05627…, honua-server 8495630),
 # with licensing disabled. HONUA_SERVER_IMAGE may override the image. The
 # floating :trunk tag is not this release.
 services:
@@ -27,15 +27,12 @@ services:
       retries: 10
 
   honua:
-    image: "${HONUA_SERVER_IMAGE:-ghcr.io/honua-io/honua-server:nightly-aot-786dc6e@sha256:f3010ae672447e74061b66c2a6bbec9478d22e57507f50790657056f62e087f2}"
+    image: "${HONUA_SERVER_IMAGE:-ghcr.io/honua-io/honua-server:nightly-aot-8495630@sha256:e5d056278d2c3a47780203dcb63485921fb91c06af5ee0b384b74c1996c0f914}"
     ports:
       - "${HONUA_HTTP_PORT:-8080}:8080"
     environment:
       ASPNETCORE_ENVIRONMENT: Development
       Licensing__Mode: Disabled
-      # Local disposable test stack runs 17 sample suites sequentially from localhost;
-      # disable per-IP rate limiting to match honua-release/e2e/harness/compose.candidate.yml.
-      RateLimiting__Enabled: "false"
       ConnectionStrings__DefaultConnection: "Host=postgres;Database=honua_dev;Username=honua_user;Password=honua_password"
       HONUA_ADMIN_PASSWORD: "${HONUA_ADMIN_PASSWORD:-quickstart-admin-password}"
       Security__ConnectionEncryption__MasterKey: "${HONUA_CONNECTION_ENCRYPTION_MASTER_KEY:-honua-samples-ci-master-key-0123456789}"

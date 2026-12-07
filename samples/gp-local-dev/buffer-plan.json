@@ -5,7 +5,7 @@
       "stepId": "buffer-point",
       "kind": "Geoprocess",
       "processId": "geometry.buffer",
-      "inputs": {"wkb": "AQEAAAAAAAAAAAAAAAAAAAAAAAAA", "srid": "3857", "distance": "500", "geodesic": "false"},
+      "inputs": {"wkb": "AQEAAAAAAAAAAAAAAAAAAAAAAAAA", "srid": "32610", "distance": "500", "geodesic": "false"},
       "dependsOn": []
     }],
     "outputs": ["FeatureLayer"]

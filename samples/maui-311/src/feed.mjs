@@ -2,7 +2,8 @@ import { exportGeojson } from './records.mjs';
 import { requestFeature } from './source.mjs';
 
 export function collectionUrl(binding) {
-  return new URL(`/ogc/features/collections/${binding.layerId}`, binding.baseUrl).href;
+  const collection = binding.collectionId ?? binding.layerId;
+  return new URL(`/ogc/features/collections/${encodeURIComponent(String(collection))}`, binding.baseUrl).href;
 }
 
 function snapshot(records) {
