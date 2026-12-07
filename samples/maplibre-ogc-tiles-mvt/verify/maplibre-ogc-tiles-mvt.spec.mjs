@@ -38,7 +38,7 @@ function pageUrl(origin, params) {
 
 test("renders the fixture collection from its OGC API vector tiles", async ({ page }, testInfo) => {
   const { baseUrl } = serverEnv();
-  const collection = String(service.layerId);
+  const collection = String(service.storageLayerId);
   await page.goto(pageUrl(staticServer.url, { baseUrl, collection, view: "extent", extrude: "false" }));
   await expect(page.locator("body")).toHaveAttribute("data-sample-status", "pass", { timeout: 30_000 });
   expect(Number(await page.locator("body").getAttribute("data-tile-requests"))).toBeGreaterThan(0);

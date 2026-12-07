@@ -43,7 +43,7 @@ test("styles the fixture by category and builds the legend from its values", asy
   // The rc.2 server imports each GeoJSON property as its own column, so the
   // category is a top-level field.
   await page.goto(
-    pageUrl({ baseUrl: serverEnv().baseUrl, collection: String(service.layerId), field: "category", bbox: "none" }),
+    pageUrl({ baseUrl: serverEnv().baseUrl, collection: String(service.storageLayerId), field: "category", bbox: "none" }),
   );
   await expect(page.locator("body")).toHaveAttribute("data-sample-status", "pass", { timeout: 30_000 });
   await expect(page.locator("body")).toHaveAttribute("data-feature-count", String(fixture.count));

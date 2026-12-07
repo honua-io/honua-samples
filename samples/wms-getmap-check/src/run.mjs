@@ -124,14 +124,17 @@ async function configureService() {
   );
 }
 
-// GetCapabilities names each layer by its server layer id (LAYERS={layerId}
-// in the server's WMS reference) and titles it with the published name. A
-// re-run publishes a second layer with the same title, so prefer the id the
-// publish call returned.
+// GetCapabilities names each layer by its published name (or by server layer id
+// on older images) and titles it with the published name. Match the explicit
+// layer id when present so a re-run with duplicate titles picks the new layer,
+// otherwise accept the advertised <Name> paired with the published <Title>.
 function wmsLayerNameFor(xml, title, layerId) {
   const escape = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  const name = layerId == null ? "[^<]+" : escape(String(layerId));
-  const match = xml.match(new RegExp(`<Name>(${name})</Name>\\s*<Title>${escape(title)}</Title>`));
+  if (layerId != null) {
+    const byId = xml.match(new RegExp(`<Name>(${escape(String(layerId))})</Name>\\s*<Title>${escape(title)}</Title>`));
+    if (byId) return byId[1];
+  }
+  const match = xml.match(new RegExp(`<Name>([^<]+)</Name>\\s*<Title>${escape(title)}</Title>`));
   return match?.[1];
 }
 

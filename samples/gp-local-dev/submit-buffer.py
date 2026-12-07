@@ -12,10 +12,10 @@ with HonuaClient(
 ) as client:
     gp = client.geoprocessing()
     gp.describe("geometry.buffer")
-    # POINT(0 0), EPSG:3857: coordinates and planar distances are in metres.
+    # POINT(0 0), EPSG:32610 (UTM zone 10N): coordinates and planar distances are in metres.
     job = gp.submit_inputs(
         "geometry.buffer",
-        {"wkb": "AQEAAAAAAAAAAAAAAAAAAAAAAAAA", "srid": 3857, "distance": 500, "geodesic": False},
+        {"wkb": "AQEAAAAAAAAAAAAAAAAAAAAAAAAA", "srid": 32610, "distance": 500, "geodesic": False},
     )
     terminal = gp.wait(job, timeout=120, poll_interval=0.5)
     if not terminal.succeeded:

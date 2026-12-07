@@ -9,7 +9,7 @@
 # Admin password (compose default) doubles as the X-API-Key; the admin role
 # holds the process-execute grant.
 @apiKey = quickstart-admin-password
-# POINT(0 0) in EPSG:3857 as base64-encoded little-endian WKB.
+# POINT(0 0) in EPSG:32610 (UTM zone 10N) as base64-encoded little-endian WKB.
 @wkb = AQEAAAAAAAAAAAAAAAAAAAAAAAAA
 
 ### 0. Readiness
@@ -31,7 +31,7 @@ Prefer: respond-async
 {
   "inputs": {
     "wkb": "{{wkb}}",
-    "srid": 3857,
+    "srid": 32610,
     "distance": 500
   }
 }

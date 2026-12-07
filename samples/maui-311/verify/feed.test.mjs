@@ -21,6 +21,7 @@ test('OGC verification walks every page and compares normalized snapshots across
   } });
   assert.equal(href, collectionUrl(binding));
   assert.equal(href, 'http://localhost:8080/ogc/features/collections/42');
+  assert.equal(collectionUrl({ ...binding, layerId: 0, collectionId: '73' }), 'http://localhost:8080/ogc/features/collections/73');
   assert.deepEqual(offsets, [0, 200, 205]);
 });
 

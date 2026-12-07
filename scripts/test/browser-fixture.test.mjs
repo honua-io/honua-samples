@@ -29,6 +29,7 @@ for (const allowAnonymous of [true, false]) {
     const result = await seedFeatureService({ prefix: "test-fixture", allowAnonymous,
       fixture: { geojson: { type: "FeatureCollection", features: [] }, count: 1 } });
     assert.equal(result.layerId, 0);
+    assert.equal(result.storageLayerId, 73);
     assert.equal(result.layerUrl, `${result.serviceUrl}/0`);
     const headers = allowAnonymous ? undefined : { "X-API-Key": "test-key" };
     assert.deepEqual(metadataHeaders, [headers, headers]);
@@ -67,6 +68,7 @@ test("department seed publishes into the recipe folder and returns its folder/se
     fixture: { geojson: { type: "FeatureCollection", features: [] }, count: 1 } });
   assert.equal(published[0].folderId, "service-requests");
   assert.equal(result.servicePath, `service-requests/${result.serviceName}`);
+  assert.equal(result.storageLayerId, 39);
   assert.equal(result.layerUrl, `https://server.test/rest/services/service-requests/${result.serviceName}/FeatureServer/0`);
   await assert.rejects(seedFeatureService({ prefix: "test-folder", allowAnonymous: true, department: "Unknown",
     fixture: { geojson: { type: "FeatureCollection", features: [] }, count: 1 } }), /unknown state-local department/);

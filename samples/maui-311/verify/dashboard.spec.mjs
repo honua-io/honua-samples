@@ -28,7 +28,12 @@ test.afterAll(async () => { await closeOperationsBrowser(browser); });
 
 function url(source = binding) {
   const target = new URL('/maui-311/app/', server.url);
-  target.search = new URLSearchParams({ baseUrl: serverEnv().baseUrl, service: source.servicePath, layer: String(source.layerId) });
+  target.search = new URLSearchParams({
+    baseUrl: serverEnv().baseUrl,
+    service: source.servicePath,
+    layer: String(source.layerId),
+    collection: String(source.storageLayerId),
+  });
   return target.href;
 }
 
@@ -102,7 +107,7 @@ test('SR-05: unlabelled exercise layer is rejected and retry restores a complete
 
 test('SR-08: OGC feed is verified independently of filters and a failed check can be retried', async ({ page }) => {
   await ready(page);
-  const items = `**/ogc/features/collections/${binding.layerId}/items*`;
+  const items = `**/ogc/features/collections/${binding.storageLayerId}/items*`;
   await page.route(items, (route) => route.fulfill({ status: 503, body: 'Unavailable' }));
   await page.getByRole('button', { name: 'Check OGC feed' }).click();
   await expect(page.locator('#feed-status')).toContainText('Feed not verified');
@@ -113,7 +118,7 @@ test('SR-08: OGC feed is verified independently of filters and a failed check ca
   await expect(page.locator('#result-count')).toContainText('68 matching');
   await page.getByRole('button', { name: 'Check OGC feed' }).click();
   await expect(page.locator('#feed-status')).toContainText('Verified 205 exercise requests');
-  await expect(page.getByRole('link', { name: 'OGC API Features collection', exact: true })).toHaveAttribute('href', `${serverEnv().baseUrl}/ogc/features/collections/${binding.layerId}`);
+  await expect(page.getByRole('link', { name: 'OGC API Features collection', exact: true })).toHaveAttribute('href', `${serverEnv().baseUrl}/ogc/features/collections/${binding.storageLayerId}`);
   await expect(page.locator('#feed-links a')).toHaveCount(2);
   await page.getByRole('button', { name: 'Refresh data' }).click();
   await expect(page.locator('#feed-links a')).toHaveCount(0);
