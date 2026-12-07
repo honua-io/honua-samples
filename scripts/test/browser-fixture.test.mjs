@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { seedFeatureService } from "../browser-verification/harness.mjs";
+import { replaceFixture, seedFeatureService } from "../browser-verification/harness.mjs";
 
 for (const allowAnonymous of [true, false]) {
   test(`fixture resolves converged public index independently of storage ID; anonymous=${allowAnonymous}`, async (t) => {
@@ -70,4 +70,22 @@ test("department seed publishes into the recipe folder and returns its folder/se
   assert.equal(result.layerUrl, `https://server.test/rest/services/service-requests/${result.serviceName}/FeatureServer/0`);
   await assert.rejects(seedFeatureService({ prefix: "test-folder", allowAnonymous: true, department: "Unknown",
     fixture: { geojson: { type: "FeatureCollection", features: [] }, count: 1 } }), /unknown state-local department/);
+});
+
+test("replaceFixture uploads with LoadMode=Replace and omits OverwriteExisting", async (t) => {
+  const saved = { ...process.env };
+  t.after(() => { process.env = saved; });
+  Object.assign(process.env, { HONUA_BASE_URL: "https://server.test", HONUA_ADMIN_API_KEY: "test-key" });
+  let capturedForm;
+  t.mock.method(globalThis, "fetch", async (input, options) => {
+    assert.equal(new URL(input).pathname, "/api/v1/admin/import/upload");
+    capturedForm = options.body;
+    return new Response(JSON.stringify({ featureCount: 1, physicalTableName: "fixture_table" }));
+  });
+  await replaceFixture({
+    tableName: "fixture_table",
+    fixture: { geojson: { type: "FeatureCollection", features: [] }, count: 1 },
+  });
+  assert.equal(capturedForm.get("LoadMode"), "Replace");
+  assert.equal(capturedForm.get("OverwriteExisting"), null);
 });

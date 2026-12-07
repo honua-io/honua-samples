@@ -58,7 +58,7 @@ test('URL imports use the import API and require physical table and exact count 
   t.mock.method(globalThis, 'fetch', async (input, options) => {
     assert.equal(new URL(input).pathname, '/api/v1/admin/import/upload-url');
     assert.deepEqual(JSON.parse(options.body), { sourceUrl: snapshot.sourceUrl, fileName: 'snapshot.geojson',
-      tableName: 'demo_test', overwriteExisting: false, sourceSrid: 4326, targetSrid: 4326 });
+      tableName: 'demo_test', loadMode: 'CreateOnly', sourceSrid: 4326, targetSrid: 4326 });
     return json({ featureCount: count, physicalTableName: 'demo_test' });
   });
   assert.equal((await uploadSnapshotTable(env, snapshot)).physicalTableName, 'demo_test');
