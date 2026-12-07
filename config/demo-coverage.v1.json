@@ -51,18 +51,18 @@
     ],
     "entryPoints": [
       { "feature": "Native feature reads and edits", "package": "@honua/sdk-js", "exportPath": "./grpc-web", "plannedDemos": [1, 2, 3, 6], "demos": [] },
-      { "feature": "Paired PMTiles and GeoParquet", "package": "@honua/sdk-js", "exportPath": "./export", "plannedDemos": [1, 3, 4], "demos": [] },
-      { "feature": "Paired PMTiles and GeoParquet", "package": "@honua/sdk-js", "exportPath": "./pmtiles", "plannedDemos": [1, 3, 4], "demos": ["county-parcel-viewer"] },
-      { "feature": "GeoParquet queried in the browser", "package": "@honua/sdk-js", "exportPath": "./geoparquet", "plannedDemos": [3], "demos": [] },
-      { "feature": "Linked views (shared filter state)", "package": "@honua/sdk-js", "exportPath": "./exploration", "plannedDemos": [6], "demos": [] },
-      { "feature": "Linked views (shared filter state)", "package": "@honua/sdk-js", "exportPath": "./filter-registry", "plannedDemos": [6], "demos": ["maui-workbench"] },
-      { "feature": "Linked charts and brushing", "package": "@honua/sdk-js", "exportPath": "./analytics", "plannedDemos": [6], "demos": [] },
+      { "feature": "Paired PMTiles and GeoParquet", "package": "@honua/sdk-js", "exportPath": "./admin", "plannedDemos": [1, 3, 4], "demos": [] },
+      { "feature": "Paired PMTiles and GeoParquet", "package": "@honua/sdk-js", "exportPath": "./cloud-native", "plannedDemos": [1, 3, 4], "demos": ["county-parcel-viewer"] },
+      { "feature": "GeoParquet queried in the browser", "package": "@honua/sdk-js", "exportPath": "./cloud-native", "plannedDemos": [3], "demos": [] },
+      { "feature": "Linked views (shared filter state)", "package": "@honua/sdk-js", "exportPath": "./runtime", "plannedDemos": [6], "demos": [] },
+      { "feature": "Linked views (shared filter state)", "package": "@honua/sdk-js", "exportPath": "./runtime", "plannedDemos": [6], "demos": ["maui-workbench"] },
+      { "feature": "Linked charts and brushing", "package": "@honua/sdk-js", "exportPath": "./runtime", "plannedDemos": [6], "demos": [] },
       { "feature": "Renderers and styling", "package": "@honua/sdk-js", "exportPath": "./style", "plannedDemos": [2, 4, 5, 6], "demos": [] },
       { "feature": "Client geometry", "package": "@honua/sdk-js", "exportPath": "./geometry", "plannedDemos": [1, 7], "demos": ["county-parcel-viewer", "maui-workbench", "maui-emergency"] },
-      { "feature": "Share link", "package": "@honua/sdk-js", "exportPath": "./interactions", "plannedDemos": [1, 2, 3, 4, 5, 6, 7], "demos": ["maui-workbench"] },
+      { "feature": "Share link", "package": "@honua/sdk-js", "exportPath": "./runtime", "plannedDemos": [1, 2, 3, 4, 5, 6, 7], "demos": ["maui-workbench"] },
       { "feature": "Terrain and 2.5D buildings", "package": "@honua/app-platform", "exportPath": "./scene-workspace", "plannedDemos": [5, 7], "demos": ["county-parcel-viewer"] },
       { "feature": "Agent tools and agent safety", "package": "@honua/sdk-js", "exportPath": "./agent-tools", "plannedDemos": [4], "demos": ["maui-workbench"] },
-      { "feature": "Agent tools and agent safety", "package": "@honua/sdk-js", "exportPath": "./agent-safety", "plannedDemos": [4], "demos": [] },
+      { "feature": "Agent tools and agent safety", "package": "@honua/sdk-js", "exportPath": "./agent-tools", "plannedDemos": [4], "demos": [] },
       { "feature": "Sign-in", "package": "@honua/sdk-js", "exportPath": "./auth", "plannedDemos": [2], "demos": [] }
     ]
   }

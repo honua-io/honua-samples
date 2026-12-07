@@ -127,7 +127,9 @@
       }
     }
 
-    const layerUrl = `${baseUrl}/rest/services/${encodeURIComponent(service)}/FeatureServer/${encodeURIComponent(layerId)}`;
+    // A service in a folder is "folder/service": the server resolves the folder on a literal "/".
+    const servicePath = service.split("/").map(encodeURIComponent).join("/");
+    const layerUrl = `${baseUrl}/rest/services/${servicePath}/FeatureServer/${encodeURIComponent(layerId)}`;
     const layerRequest = getJson(`${layerUrl}?f=json`);
     layerRequest.catch(() => {});
     const maplibregl = await maplibreReady;

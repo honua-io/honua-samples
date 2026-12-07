@@ -8,7 +8,7 @@ import { DEFAULT_BASE_URL, DISPLAY_SNAPSHOT, OFFLINE_FIXTURE, type ViewerConfig 
 import { layer, parcelById, type Parcel } from "./data.js";
 import { normalizeTmk } from "./tmk.js";
 
-// @honua/app-platform 0.4.0 ships its own copy of the contract declarations, so
+// @honua/app-platform ships its own copy of the contract declarations, so
 // the @honua/sdk-js source is the same object at runtime but a distinct type.
 type AppPlatformSource = NonNullable<HonuaApplicationBinding<Record<string, unknown>>["source"]>;
 

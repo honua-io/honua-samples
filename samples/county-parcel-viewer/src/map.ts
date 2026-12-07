@@ -3,7 +3,7 @@ import { DISPLAY_SNAPSHOT, OFFLINE_FIXTURE } from "./config.js";
 //   - basemap: the server's Protomaps archive (maui-basemap), or a plain
 //     background when it is unavailable. No SDK or third-party default basemap.
 //   - parcel outlines: the static PMTiles archive maui-parcels-static, mounted
-//     through @honua/sdk-js/pmtiles registerPmtilesSource (source-layer
+//     through @honua/sdk-js/cloud-native registerPmtilesSource (source-layer
 //     "layer"). Parcels are drawn only from these tiles, never from REST.
 //   - the selected parcel: a filter on those same tiles.
 //   - flood zones near the parcel: the REST candidates from the flood check.
@@ -12,7 +12,7 @@ import { DISPLAY_SNAPSHOT, OFFLINE_FIXTURE } from "./config.js";
 import "./maplibre-worker.js";
 import "maplibre-gl/dist/maplibre-gl.css";
 
-import { registerPmtilesSource } from "@honua/sdk-js/pmtiles";
+import { registerPmtilesSource } from "@honua/sdk-js/cloud-native";
 import type { GeoJsonGeometry } from "@honua/sdk-js/geometry";
 import * as maplibregl from "maplibre-gl";
 import { FetchSource, PMTiles, Protocol, type RangeResponse, type Source } from "pmtiles";

@@ -1,4 +1,4 @@
-import { directCogSource, openRasterSession } from '@honua/sdk-js/raster';
+import { directCogSource, openRasterSession } from '@honua/sdk-js/cloud-native';
 import { createDepthDecoder } from './depth-decoder.mjs';
 import { paintDepth, connectInspection } from './depth-view.mjs';
 import './workbench.css';

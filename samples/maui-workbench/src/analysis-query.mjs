@@ -1,7 +1,6 @@
 import { stateLocalServer } from '../../../shared/state-local/server.mjs';
 import { spatialClause } from './analysis-spatial.mjs';
-import { queryFilter } from '@honua/sdk-js/contract';
-import { compileOgcApiFeaturesQuery } from '@honua/sdk-js/query-planner';
+import { compileOgcApiFeaturesQuery, queryFilter } from '@honua/sdk-js/contract';
 
 function utcDate(value) {
   const date = new Date(`${value}T00:00:00.000Z`);
