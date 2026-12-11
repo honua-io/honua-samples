@@ -738,6 +738,8 @@ test("custom parcel layers explain export denial without downloading", async ({ 
     await expect(page.locator("#export-status")).toContainText("Only the public Maui demo parcel layer can be exported here");
   }
   expect(downloads).toHaveLength(0);
+  // Background page reads can still be in the proxy when the test ends.
+  await page.unrouteAll({ behavior: "ignoreErrors" });
 });
 
 
