@@ -4,7 +4,7 @@ import {
   type HonuaFeatureInspectionElement, type HonuaFeatureTableElement,
   type HonuaApplicationBinding, type HonuaFeatureTable, type HonuaFeatureTableSecureExportAdapter,
 } from "@honua/app-platform/web-components";
-import { DEFAULT_BASE_URL, DISPLAY_SNAPSHOT, OFFLINE_FIXTURE, type ViewerConfig } from "./config.js";
+import { DEFAULT_BASE_URL, DISPLAY_SNAPSHOT, OFFLINE_FIXTURE, type ViewerConfig, featureServiceUrl } from "./config.js";
 import { layer, parcelById, type Parcel } from "./data.js";
 import { normalizeTmk } from "./tmk.js";
 
@@ -30,7 +30,7 @@ function exportPolicy(config: ViewerConfig, sourceId: string): HonuaFeatureTable
   const exportBase = OFFLINE_FIXTURE ? location.origin : DEFAULT_BASE_URL;
   return {
     id: OFFLINE_FIXTURE ? "maui-synthetic-fixture" : "maui-public-demo",
-    authorize: (request) => config.parcelsUrl === `${exportBase}/rest/services/maui-parcels/FeatureServer/1`
+    authorize: (request) => config.parcelsUrl === featureServiceUrl(exportBase, "maui-parcels")
       && request.sourceId === sourceId && request.maxRows <= EXPORT_ROWS && request.maxBytes <= EXPORT_BYTES
       ? { authorized: true, authorizationId: OFFLINE_FIXTURE ? "synthetic-parcels" : "anonymous-public-parcels" }
       : { authorized: false, reason: "Only the public Maui demo parcel layer can be exported here." },

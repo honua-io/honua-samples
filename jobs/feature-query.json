@@ -22,7 +22,7 @@
     "operation": "Bounded feature query",
     "capabilityIds": ["serve.geoservices-featureserver", "serve.ogc-api-features", "serve.odata"],
     "fixture": {
-      "endpoint": "http://127.0.0.1:8080/rest/services/admin_sample/FeatureServer/3000/query",
+      "endpoint": "http://127.0.0.1:8080/rest/services/admin_sample/FeatureServer/0/query",
       "serviceManifestKey": "server-fixture:tests/seed/admin-sample-feature-server.yaml#admin_sample/3000",
       "sourceCommit": "honua-server:trunk",
       "serverVersion": "current trunk fixture contract",
@@ -35,7 +35,7 @@
         "availability": "available",
         "method": "GET or POST",
         "endpointTemplate": "/rest/services/{serviceId}/FeatureServer/{layerId}/query",
-        "concreteEndpoint": "http://127.0.0.1:8080/rest/services/admin_sample/FeatureServer/3000/query",
+        "concreteEndpoint": "http://127.0.0.1:8080/rest/services/admin_sample/FeatureServer/0/query",
         "request": {
           "f": "json",
           "where": "status = 'online'",
@@ -174,19 +174,19 @@
       "surface": "javascript",
       "referenceSurface": "javascript",
       "language": "ts",
-      "code": "import { HonuaClient, createDataset, envelope, queryFilter } from '@honua/sdk-js';\n\nconst controller = new AbortController();\nconst client = new HonuaClient({ baseUrl: 'http://127.0.0.1:8080' });\nconst source = createDataset({\n  id: 'operations', client, capabilityPolicy: 'strict',\n  sources: [{ id: 'operations-sites', protocol: 'geoservices-feature-service', locator: { serviceId: 'admin_sample', layerId: 3000 }, capabilities: ['query'] }]\n}).source('operations-sites');\nconst result = await source.query({\n  filter: queryFilter.eq('status', 'online'),\n  spatialFilter: envelope(-157.95, 21.28, -157.70, 21.41, { wkid: 4326 }),\n  outFields: ['objectid', 'name', 'status', 'priority'],\n  pagination: { limit: 2 }, returnGeometry: true, signal: controller.signal\n});"
+      "code": "import { HonuaClient, createDataset, envelope, queryFilter } from '@honua/sdk-js';\n\nconst controller = new AbortController();\nconst client = new HonuaClient({ baseUrl: 'http://127.0.0.1:8080' });\nconst source = createDataset({\n  id: 'operations', client, capabilityPolicy: 'strict',\n  sources: [{ id: 'operations-sites', protocol: 'geoservices-feature-service', locator: { serviceId: 'admin_sample', layerId: 0 }, capabilities: ['query'] }]\n}).source('operations-sites');\nconst result = await source.query({\n  filter: queryFilter.eq('status', 'online'),\n  spatialFilter: envelope(-157.95, 21.28, -157.70, 21.41, { wkid: 4326 }),\n  outFields: ['objectid', 'name', 'status', 'priority'],\n  pagination: { limit: 2 }, returnGeometry: true, signal: controller.signal\n});"
     },
     {
       "surface": "python",
       "referenceSurface": "python",
       "language": "python",
-      "code": "from honua_sdk import HonuaClient, SourceDescriptor, SourceLocator\n\nwith HonuaClient('http://127.0.0.1:8080', timeout=10.0) as client:\n    source = client.source(SourceDescriptor(id='operations-sites', protocol='geoservices-feature-service', locator=SourceLocator(service_id='admin_sample', layer_id=3000)))\n    result = source.query(where=\"status = 'online'\", out_fields=['objectid', 'name', 'status', 'priority'], bbox=(-157.95, 21.28, -157.70, 21.41), limit=2, return_geometry=True)"
+      "code": "from honua_sdk import HonuaClient, SourceDescriptor, SourceLocator\n\nwith HonuaClient('http://127.0.0.1:8080', timeout=10.0) as client:\n    source = client.source(SourceDescriptor(id='operations-sites', protocol='geoservices-feature-service', locator=SourceLocator(service_id='admin_sample', layer_id=0)))\n    result = source.query(where=\"status = 'online'\", out_fields=['objectid', 'name', 'status', 'priority'], bbox=(-157.95, 21.28, -157.70, 21.41), limit=2, return_geometry=True)"
     },
     {
       "surface": "dotnet",
       "referenceSurface": "dotnet",
       "language": "csharp",
-      "code": "using Honua.Sdk.GeoServices.FeatureServer.Models;\n\nvar page = await features.QueryAsync(\n    \"admin_sample\", 3000,\n    new FeatureServerQueryParams { Where = \"status = 'online'\", OutFields = \"objectid,name,status,priority\", ResultRecordCount = 2, ReturnGeometry = true, SpatialFilter = new FeatureServerSpatialFilter { Geometry = \"{\\\"xmin\\\":-157.95,\\\"ymin\\\":21.28,\\\"xmax\\\":-157.70,\\\"ymax\\\":21.41,\\\"spatialReference\\\":{\\\"wkid\\\":4326}}\", GeometryType = \"esriGeometryEnvelope\", SpatialRel = \"esriSpatialRelIntersects\" } },\n    cancellationToken);"
+      "code": "using Honua.Sdk.GeoServices.FeatureServer.Models;\n\nvar page = await features.QueryAsync(\n    \"admin_sample\", 0,\n    new FeatureServerQueryParams { Where = \"status = 'online'\", OutFields = \"objectid,name,status,priority\", ResultRecordCount = 2, ReturnGeometry = true, SpatialFilter = new FeatureServerSpatialFilter { Geometry = \"{\\\"xmin\\\":-157.95,\\\"ymin\\\":21.28,\\\"xmax\\\":-157.70,\\\"ymax\\\":21.41,\\\"spatialReference\\\":{\\\"wkid\\\":4326}}\", GeometryType = \"esriGeometryEnvelope\", SpatialRel = \"esriSpatialRelIntersects\" } },\n    cancellationToken);"
     }
   ],
   "walkthrough": [],

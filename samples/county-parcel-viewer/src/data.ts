@@ -41,10 +41,20 @@ interface LayerHandle {
 
 const handles = new Map<string, Promise<LayerHandle>>();
 
-function parseLayerUrl(url: string): { serviceId: string; layerId: number } {
-  const match = /\/rest\/services\/(.+)\/FeatureServer\/(\d+)$/u.exec(new URL(url).pathname);
-  if (!match) throw new Error(`${url} is not a FeatureServer layer URL (…/rest/services/<service>/FeatureServer/<layer>)`);
-  return { serviceId: decodeURIComponent(match[1]), layerId: Number(match[2]) };
+function parseLayerUrl(url: string): { serviceId: string; layerId?: number } {
+  const match = /\/rest\/services\/(.+?)\/FeatureServer(?:\/(\d+))?$/u.exec(new URL(url).pathname);
+  if (!match) throw new Error(`${url} is not a FeatureServer URL (…/rest/services/<service>/FeatureServer[/<layer>])`);
+  const serviceId = decodeURIComponent(match[1]);
+  return match[2] === undefined ? { serviceId } : { serviceId, layerId: Number(match[2]) };
+}
+
+/** Layer indexes are per service, so a service URL resolves its layer from the service's own list. */
+async function serviceLayerId(client: HonuaClient, serviceId: string): Promise<number> {
+  const layers = (await client.getFeatureServiceMetadata(serviceId)).layers ?? [];
+  const name = serviceId.split("/").pop();
+  const match = layers.find((entry) => entry.name === name) ?? (layers.length === 1 ? layers[0] : undefined);
+  if (!match) throw new Error(`${serviceId} has no layer named ${name}; add the layer index to the URL.`);
+  return match.id;
 }
 
 /** connect() once per layer; the connection's client runs every query. */
@@ -52,7 +62,7 @@ export function layer(url: string): Promise<LayerHandle> {
   let handle = handles.get(url);
   if (!handle) {
     handle = (async () => {
-      const { serviceId, layerId } = parseLayerUrl(url);
+      const { serviceId, layerId: requestedLayerId } = parseLayerUrl(url);
       const connection = await connect({
         endpoint: url,
         protocol: "geoservices-feature-service",
@@ -60,10 +70,11 @@ export function layer(url: string): Promise<LayerHandle> {
         clientOptions: { fetchFn: loggedFetch, timeoutMs: 30_000 },
       });
       const client = connection.dataset.client;
+      const layerId = requestedLayerId ?? await serviceLayerId(client, serviceId);
       const metadata = await client.getLayerMetadata(serviceId, layerId);
       const idField = metadata.objectIdField;
       if (!idField || !/^[a-zA-Z_][a-zA-Z0-9_]*$/u.test(idField)) throw new Error("Layer has no valid object ID field.");
-      return { source: connection.source(), client, serviceId, layerId, idField, fields: new Set(metadata.fields?.map((field) => field.name)) };
+      return { source: connection.source(String(layerId)), client, serviceId, layerId, idField, fields: new Set(metadata.fields?.map((field) => field.name)) };
     })();
     // A failed discovery is retried on the next call, not cached.
     handle.catch(() => handles.delete(url));

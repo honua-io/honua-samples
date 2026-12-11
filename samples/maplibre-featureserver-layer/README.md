@@ -26,21 +26,24 @@ Serve `src/` with any static web server. With Node.js 20+:
 npx serve src
 ```
 
-Open `http://localhost:3000`. The page reads
-`maui-place-names/FeatureServer/6` (2,328 Maui place names) from
+Open `http://localhost:3000`. The page reads the `maui-place-names` layer
+(2,328 Maui place names) from
 `https://demo.honua.io`, draws them and fits the map. Click a point for its
 attributes. The `<pre>` under the map lists every request the page made.
 
 ## What the code does
 
-1. `GET <layer>?f=json` reads the layer's name, geometry type and `maxRecordCount`.
-2. `GET <layer>/query?where=…&outFields=*&outSR=4326&f=geojson` pages through
+1. `GET <service>?f=json` lists the service's layers. Layer ids count from 0
+   within each service; without a `layer` parameter the page takes the layer
+   named like the service, or the service's only layer.
+2. `GET <layer>?f=json` reads the layer's name, geometry type and `maxRecordCount`.
+3. `GET <layer>/query?where=…&outFields=*&outSR=4326&f=geojson` pages through
    the layer (`resultOffset`/`resultRecordCount`) until the server stops
    flagging `exceededTransferLimit`.
-3. The FeatureCollection becomes a MapLibre `geojson` source with fill, line
+4. The FeatureCollection becomes a MapLibre `geojson` source with fill, line
    and circle layers filtered by `["geometry-type"]`, so points, lines and
    polygons all draw.
-4. `fitBounds` uses the features' bounding box; a `click` handler opens a
+5. `fitBounds` uses the features' bounding box; a `click` handler opens a
    `maplibregl.Popup` with the feature's attributes.
 
 There are no third-party basemap tiles. If the server publishes its own
@@ -53,7 +56,7 @@ under the layer; otherwise it keeps a plain background and says so.
 | --- | --- | --- |
 | `baseUrl` | `https://demo.honua.io` | Honua server to query. |
 | `service` | `maui-place-names` | FeatureServer service name; a service in a folder is `folder/service`. |
-| `layer` | `6` | Layer id within the service. |
+| `layer` | (from the service) | Layer id within the service, counted from 0. |
 | `where` | `1=1` | Query filter. |
 | `labelField` | `name` | Attribute shown as the popup title; a dotted path reads a nested value. |
 | `basemap` | (probe) | `none` skips the PMTiles basemap probe. |

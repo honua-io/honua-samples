@@ -39,7 +39,9 @@ PASS: .../FeatureServer/... returned 3 feature(s) with geometry
 ```
 
 Against the public demo it prints
-`PASS: maui-buildings/FeatureServer/13 returned 3 feature(s) with geometry`.
+`PASS: maui-buildings/FeatureServer/<index> returned 3 feature(s) with geometry`,
+where `<index>` is the layer's id within its own service, read from the
+service's layer list (0 for a service's first layer).
 
 ## What the code does
 

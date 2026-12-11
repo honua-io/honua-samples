@@ -32,7 +32,10 @@ const DATA_BASE = (process.env.HONUA_SAMPLE_TARGET_BASE_URL || "https://demo.hon
 const DATA_ORIGIN = new URL(DATA_BASE).origin;
 const LIVE_BUDGET_MS = Number(process.env.HONUA_SAMPLE_LIVE_BUDGET_MS ?? 5_000);
 const EXAMPLE_TMK = "234008053";
-const PARCELS = `${DATA_BASE}/rest/services/maui-parcels/FeatureServer/1`;
+// Layer ids are per service; the live layer URLs come from each service's layer list.
+let PARCELS;
+let ZONING;
+let FLOOD;
 // A downtown Wailuku parcel (200 S High St) and the island's largest parcel,
 // whose 4,500-vertex outline exercises the POST candidate path.
 const WAILUKU_TMK = "234008053";
@@ -92,6 +95,18 @@ test.afterEach(async () => {
 async function settled(page, timeout = 60_000) {
   await expect(page.locator("body")).not.toHaveAttribute("data-sample-status", "loading", { timeout });
 }
+
+async function liveLayerUrl(serviceName) {
+  const service = `${DATA_BASE}/rest/services/${serviceName}/FeatureServer`;
+  const { layers = [] } = await fetch(`${service}?f=json`).then((response) => response.json());
+  const layer = layers.find((entry) => entry.name === serviceName) ?? (layers.length === 1 ? layers[0] : undefined);
+  if (!layer) throw new Error(`${serviceName} lists no layer named ${serviceName}`);
+  return `${service}/${layer.id}`;
+}
+
+test.beforeAll(async () => {
+  [PARCELS, ZONING, FLOOD] = await Promise.all(["maui-parcels", "maui-zoning", "maui-flood-hazard"].map(liveLayerUrl));
+});
 
 async function liveParcel(tmk) {
   const query = new URLSearchParams({ where: `tmk_txt='${tmk}'`, outFields: "tmk_txt,qpub_link", returnGeometry: "true", outSR: "4326", f: "json" });
@@ -263,13 +278,13 @@ test("a large parcel's zoning and flood candidates are POSTed with its polygon",
   await page.goto(appUrl({ tmk: LARGE_TMK }));
   await settled(page, 90_000);
   await expect(page.locator("body")).toHaveAttribute("data-sample-status", "pass");
-  for (const layer of ["maui-zoning/FeatureServer/2", "maui-flood-hazard/FeatureServer/4"]) {
+  for (const layer of [ZONING, FLOOD]) {
     const posts = queries((r) => r.url.includes(layer) && r.method === "POST");
     expect(posts.length).toBeGreaterThan(0);
     expect(new URLSearchParams(posts[0].body).get("geometryType")).toBe("esriGeometryPolygon");
     expect(JSON.parse(new URLSearchParams(posts[0].body).get("geometry")).rings.length).toBeGreaterThan(0);
   }
-  await expect(page.locator("#requests")).toContainText("maui-zoning/FeatureServer/2/query  (POST, geometry in body)");
+  await expect(page.locator("#requests")).toContainText(`${new URL(ZONING).pathname}/query  (POST, geometry in body)`);
   // Every listed share is a whole percent or "<1%" (D10), and each code is listed once (R11).
   const codes = (await page.locator("body").getAttribute("data-flood-codes")).split(" ").filter(Boolean);
   expect(new Set(codes.map((entry) => entry.split(":")[0])).size).toBe(codes.length);
@@ -302,8 +317,8 @@ test("a map click identifies the parcel by REST; Back returns to the previous on
 
 test("flood and zoning failures are their own states, never the no-match text, and retry", async ({ page }) => {
   let failFlood = true;
-  await page.route("**/maui-flood-hazard/FeatureServer/4/query", (route) => (failFlood ? route.fulfill({ status: 500, body: "{}" }) : route.continue()));
-  await page.route("**/maui-zoning/FeatureServer/2/query", (route) => route.abort("failed"));
+  await page.route(`${FLOOD}/query`, (route) => (failFlood ? route.fulfill({ status: 500, body: "{}" }) : route.continue()));
+  await page.route(`${ZONING}/query`, (route) => route.abort("failed"));
   await page.goto(appUrl({ tmk: WAILUKU_TMK }));
   await settled(page);
   await expect(page.locator("body")).toHaveAttribute("data-sample-status", "fail");
@@ -520,7 +535,7 @@ test("PRM-11 a connected layer with no features reports screening absence withou
 
 test("PRM-12 an incomplete zoning polygon makes the result unknown", async ({ page }) => {
   const parcel = await liveParcel(EXAMPLE_TMK);
-  await page.route("**/rest/services/maui-zoning/FeatureServer/2/query**", (route) => route.fulfill({ json: {
+  await page.route(`${ZONING}/query**`, (route) => route.fulfill({ json: {
     features: [{ attributes: { id: 47 }, geometry: parcel.geometry }], exceededTransferLimit: false,
   } }));
   await page.goto(appUrl());

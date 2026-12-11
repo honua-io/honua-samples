@@ -126,12 +126,14 @@ Every default is on one Honua server. URL parameters point the same build somewh
 | --- | --- | --- |
 | `tmk` | (example parcel) | The selected parcel, 9 digits. |
 | `baseUrl` | `https://demo.honua.io` | Honua server for every default below and for the geocoder. |
-| `parcelsUrl` | `<baseUrl>/rest/services/maui-parcels/FeatureServer/1` | Parcel layer with `tmk_txt`, `gisacres`, `taxacres`, `qpub_link`. |
-| `zoningUrl` | `<baseUrl>/rest/services/maui-zoning/FeatureServer/2` | Zoning layer with `zone_code` and `zone_dist`. |
-| `floodUrl` | `<baseUrl>/rest/services/maui-flood-hazard/FeatureServer/4` | Flood layer with `fld_zone` (A, AE, AH, AO, D, V, VE, X). |
+| `parcelsUrl` | `<baseUrl>/rest/services/maui-parcels/FeatureServer` | Parcel layer with `tmk_txt`, `gisacres`, `taxacres`, `qpub_link`. |
+| `zoningUrl` | `<baseUrl>/rest/services/maui-zoning/FeatureServer` | Zoning layer with `zone_code` and `zone_dist`. |
+| `floodUrl` | `<baseUrl>/rest/services/maui-flood-hazard/FeatureServer` | Flood layer with `fld_zone` (A, AE, AH, AO, D, V, VE, X). |
 | `parcelTilesUrl` | `<baseUrl>/api/v1/tiles/pmtiles/maui-parcels-static` | PMTiles archive of parcel outlines (source layer `layer`, attribute `tmk_txt`). `none` turns outlines off; clicking still identifies. |
 | `buildingsUrl` | `<baseUrl>/api/v1/tiles/pmtiles/maui-buildings-static` | Overture building footprints for optional 3D context. Source layer `layer`, height in metres in `render_height`. `none` removes the 3D control. |
 | `basemap` | (on) | `none` skips the server's `maui-basemap` PMTiles basemap. |
+
+A layer URL ends in the layer's id within its service (`…/FeatureServer/0` for a service's first layer). A service URL ending in `/FeatureServer` takes the layer named like the service, or the service's only layer, from the service's layer list.
 
 Share links keep these parameters. There is no field mapping: your layers need the field names above.
 

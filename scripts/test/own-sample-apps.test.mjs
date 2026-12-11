@@ -178,7 +178,7 @@ test("only the optional basemap probe on the sample's own data origin is a docum
   assert.equal(documentedDegradedResponse({ url: probe, status: 404, dataOrigin: null }), null);
   assert.equal(documentedDegradedResponse({ url: "https://evil.example/api/v1/tiles/pmtiles/maui-basemap", status: 404, dataOrigin }), null);
   for (const path of [
-    "/rest/services/maui-place-names/FeatureServer/6/query",
+    "/rest/services/maui-place-names/FeatureServer/0/query",
     "/ogc/features/collections/maui-zoning/items",
     "/ogc/tiles/collections/maui-buildings/tiles/WebMercatorQuad/15/14000/4000",
     "/api/v1/tiles/pmtiles/maui-basemap/extra",
