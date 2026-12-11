@@ -167,7 +167,7 @@
     "manifestCommit": "3cccf9b08a19e51619a0e6bec19b0e2afbb5ebde",
     "liveCanary": {
       "status": "missing",
-      "route": "https://demo.honua.io/rest/services/maui-buildings/FeatureServer/13/query",
+      "route": "https://demo.honua.io/rest/services/maui-buildings/FeatureServer/0/query",
       "evidenceId": null
     },
     "reset": {

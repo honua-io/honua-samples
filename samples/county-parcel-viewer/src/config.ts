@@ -10,6 +10,9 @@ export const DISPLAY_SNAPSHOT = import.meta.env.VITE_STATE_LOCAL_SNAPSHOT === "1
 //   parcelsUrl      FeatureServer layer with tmk_txt, gisacres, taxacres, qpub_link
 //   zoningUrl       FeatureServer layer with zone_code and zone_dist
 //   floodUrl        FeatureServer layer with fld_zone
+//                   (a layer URL ends in the layer's index within its service;
+//                   a service URL ending in /FeatureServer takes the layer
+//                   named like the service, or the service's only layer)
 //   parcelTilesUrl  PMTiles archive of parcel outlines (source-layer "layer");
 //                   "none" turns the outlines off (click-to-identify still works)
 //   basemap         "none" skips the server's PMTiles basemap
@@ -44,6 +47,10 @@ function trimSlash(value: string): string {
   return value.trim().replace(/\/+$/u, "");
 }
 
+export function featureServiceUrl(baseUrl: string, serviceName: string): string {
+  return `${baseUrl}/rest/services/${serviceName}/FeatureServer`;
+}
+
 export function readConfig(params: URLSearchParams): ViewerConfig {
   if (OFFLINE_FIXTURE) return fixtureConfig();
   if (DISPLAY_SNAPSHOT) return displayConfig();
@@ -52,9 +59,9 @@ export function readConfig(params: URLSearchParams): ViewerConfig {
   const buildings = params.get("buildingsUrl");
   return {
     baseUrl,
-    parcelsUrl: trimSlash(params.get("parcelsUrl") || `${baseUrl}/rest/services/maui-parcels/FeatureServer/1`),
-    zoningUrl: trimSlash(params.get("zoningUrl") || `${baseUrl}/rest/services/maui-zoning/FeatureServer/2`),
-    floodUrl: trimSlash(params.get("floodUrl") || `${baseUrl}/rest/services/maui-flood-hazard/FeatureServer/4`),
+    parcelsUrl: trimSlash(params.get("parcelsUrl") || featureServiceUrl(baseUrl, "maui-parcels")),
+    zoningUrl: trimSlash(params.get("zoningUrl") || featureServiceUrl(baseUrl, "maui-zoning")),
+    floodUrl: trimSlash(params.get("floodUrl") || featureServiceUrl(baseUrl, "maui-flood-hazard")),
     parcelTilesUrl: tiles === "none" ? null : trimSlash(tiles || `${baseUrl}/api/v1/tiles/pmtiles/maui-parcels-static`),
     buildingsUrl: buildings === "none" ? null : trimSlash(buildings || `${baseUrl}/api/v1/tiles/pmtiles/maui-buildings-static`),
     basemapUrl: params.get("basemap") === "none" ? null : `${baseUrl}/api/v1/tiles/pmtiles/maui-basemap`,
@@ -74,9 +81,9 @@ function displayConfig(): ViewerConfig {
 
 function fixtureConfig(): ViewerConfig {
   const baseUrl = location.origin;
-  return { baseUrl, parcelsUrl: `${baseUrl}/rest/services/maui-parcels/FeatureServer/1`,
-    zoningUrl: `${baseUrl}/rest/services/maui-zoning/FeatureServer/2`,
-    floodUrl: `${baseUrl}/rest/services/maui-flood-hazard/FeatureServer/4`,
+  return { baseUrl, parcelsUrl: featureServiceUrl(baseUrl, "maui-parcels"),
+    zoningUrl: featureServiceUrl(baseUrl, "maui-zoning"),
+    floodUrl: featureServiceUrl(baseUrl, "maui-flood-hazard"),
     parcelTilesUrl: null, buildingsUrl: null, basemapUrl: null, geocoderLocator: "World",
     planning: Object.fromEntries(PLANNING_PARAMS.map((key) => [key, null])) as ViewerConfig["planning"] };
 }

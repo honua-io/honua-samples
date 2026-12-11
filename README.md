@@ -512,8 +512,8 @@ Nothing ever serves a stale or unverified embed.
 **Deploy-time overrides.** `pages.yml` also builds a few sdk-js examples from
 the same pinned checkout. `SAMPLE_BUNDLES_LOCAL_OVERRIDE_IDS` names the ones
 that replace a vendored bundle; today that is `maplibre-quickstart`, rebuilt
-against the public demo (`maui-parcels/FeatureServer/1`) when that endpoint
-answers at deploy time, and left as the vendored fixture build when it does
+against the public demo's `maui-parcels` layer, its index read from the
+service's layer list, when that endpoint answers at deploy time, and left as the vendored fixture build when it does
 not.
 
 ### The gallery index: categories, filters, and the `?caps=` contract

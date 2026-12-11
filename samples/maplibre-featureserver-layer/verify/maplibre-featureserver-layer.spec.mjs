@@ -82,7 +82,7 @@ test("reports a missing service with the server's error message", async ({ page 
   await expect(page.locator("#status")).toHaveText("FAIL: Not Found");
 });
 
-// dataMode "public-live": the page's defaults (maui-place-names layer 6) must
+// dataMode "public-live": the page's defaults (the maui-place-names layer) must
 // render on the public deployment in under five seconds.
 test("renders its default public-live layer", async ({ page }, testInfo) => {
   const target = (process.env.HONUA_SAMPLE_TARGET_BASE_URL ?? "").replace(/\/+$/, "");

@@ -12,16 +12,16 @@ const row = (attributes: Attributes, bounds: number[]): Row => ({
   attributes, geometry: { rings: rectangle(bounds), spatialReference: { wkid: 4326 } },
 });
 const layers: Record<string, FixtureLayer> = {
-  "maui-parcels/1": { name: "Synthetic Maui parcels", rows: [
+  "maui-parcels/0": { name: "Synthetic Maui parcels", rows: [
     row({ id: 2, tmk_txt: "234008053", gisacres: 1, taxacres: 1, qpub_link: "" }, [-156.502, 20.882, -156.501, 20.883]),
     row({ id: 10, tmk_txt: "234008054", gisacres: 2, taxacres: 2, qpub_link: "" }, [-156.500, 20.882, -156.499, 20.883]),
     row({ id: 30, tmk_txt: "234008055", gisacres: 3, taxacres: 3, qpub_link: "" }, [-156.498, 20.882, -156.497, 20.883]),
   ] },
-  "maui-zoning/2": { name: "Synthetic zoning", rows: [
+  "maui-zoning/0": { name: "Synthetic zoning", rows: [
     row({ id: 1, zone_code: "R-1", zone_dist: "Synthetic residential" }, [-156.503, 20.881, -156.5005, 20.884]),
     row({ id: 2, zone_code: "B-3", zone_dist: "Synthetic business" }, [-156.5005, 20.881, -156.496, 20.884]),
   ] },
-  "maui-flood-hazard/4": { name: "Synthetic flood zones", rows: [
+  "maui-flood-hazard/0": { name: "Synthetic flood zones", rows: [
     row({ id: 1, fld_zone: "AE" }, [-156.503, 20.881, -156.5005, 20.884]),
     row({ id: 2, fld_zone: "X" }, [-156.5005, 20.881, -156.496, 20.884]),
   ] },
@@ -35,6 +35,12 @@ function metadata(layer: FixtureLayer, id: number) {
   return { id, name: layer.name, type: "Feature Layer", geometryType: "esriGeometryPolygon", objectIdField: "id",
     spatialReference: { wkid: 4326 }, fields: fields(layer), capabilities: "Query", maxRecordCount: 2000,
     supportedQueryFormats: "JSON", advancedQueryCapabilities: { supportsPagination: true, supportsOrderBy: true } };
+}
+
+function serviceMetadata(serviceName: string): { status: number; body: unknown } {
+  const ids = Object.keys(layers).filter((key) => key.startsWith(`${serviceName}/`)).map((key) => Number(key.split("/")[1]));
+  if (!ids.length) return { status: 404, body: { error: { code: 404, message: "Unknown fixture service." } } };
+  return { status: 200, body: { layers: ids.map((id) => ({ id, name: layers[`${serviceName}/${id}`].name })), tables: [] } };
 }
 
 function filterWhere(rows: Row[], where: string): Row[] {
@@ -102,8 +108,10 @@ function query(layer: FixtureLayer, params: URLSearchParams) {
 
 export function fixtureResponse(path: string, params: URLSearchParams): { status: number; body: unknown } {
   if (path === "/fixture/parcels.geojson") return { status: 200, body: { type: "FeatureCollection",
-    features: layers["maui-parcels/1"].rows.map((feature) => ({ type: "Feature", id: feature.attributes.id,
+    features: layers["maui-parcels/0"].rows.map((feature) => ({ type: "Feature", id: feature.attributes.id,
       properties: feature.attributes, geometry: polygon(feature) })) } };
+  const service = /^\/rest\/services\/([^/]+)\/FeatureServer$/u.exec(path);
+  if (service) return serviceMetadata(service[1]);
   const match = /^\/rest\/services\/([^/]+)\/FeatureServer\/(\d+)(\/query)?$/u.exec(path);
   const layer = match && layers[`${match[1]}/${match[2]}`];
   if (!layer) return { status: 404, body: { error: { code: 404, message: "Unknown fixture endpoint." } } };

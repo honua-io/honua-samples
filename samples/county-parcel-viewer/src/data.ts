@@ -41,10 +41,24 @@ interface LayerHandle {
 
 const handles = new Map<string, Promise<LayerHandle>>();
 
-function parseLayerUrl(url: string): { serviceId: string; layerId: number } {
-  const match = /\/rest\/services\/(.+)\/FeatureServer\/(\d+)$/u.exec(new URL(url).pathname);
-  if (!match) throw new Error(`${url} is not a FeatureServer layer URL (…/rest/services/<service>/FeatureServer/<layer>)`);
-  return { serviceId: decodeURIComponent(match[1]), layerId: Number(match[2]) };
+function parseLayerUrl(url: string): { serviceId: string; layerId?: number } {
+  const match = /\/rest\/services\/(.+?)\/FeatureServer(?:\/(\d+))?$/u.exec(new URL(url).pathname);
+  if (!match) throw new Error(`${url} is not a FeatureServer URL (…/rest/services/<service>/FeatureServer[/<layer>])`);
+  const serviceId = decodeURIComponent(match[1]);
+  return match[2] === undefined ? { serviceId } : { serviceId, layerId: Number(match[2]) };
+}
+
+/** Layer indexes are per service, so a service URL resolves its layer from the service's own list. */
+async function resolveLayer(url: string): Promise<{ endpoint: string; serviceId: string; layerId: number }> {
+  const { serviceId, layerId } = parseLayerUrl(url);
+  if (layerId !== undefined) return { endpoint: url, serviceId, layerId };
+  const response = await loggedFetch(`${url}?f=json`);
+  if (!response.ok) throw new Error(`${serviceId} layer list: HTTP ${response.status}`);
+  const { layers = [] } = await response.json() as { layers?: { id: number; name: string }[] };
+  const name = serviceId.split("/").pop();
+  const match = layers.find((entry) => entry.name === name) ?? (layers.length === 1 ? layers[0] : undefined);
+  if (!match) throw new Error(`${serviceId} has no layer named ${name}; add the layer index to the URL.`);
+  return { endpoint: `${url}/${match.id}`, serviceId, layerId: match.id };
 }
 
 /** connect() once per layer; the connection's client runs every query. */
@@ -52,9 +66,9 @@ export function layer(url: string): Promise<LayerHandle> {
   let handle = handles.get(url);
   if (!handle) {
     handle = (async () => {
-      const { serviceId, layerId } = parseLayerUrl(url);
+      const { endpoint, serviceId, layerId } = await resolveLayer(url);
       const connection = await connect({
-        endpoint: url,
+        endpoint,
         protocol: "geoservices-feature-service",
         authorizationScopeFingerprint: "anonymous-public",
         clientOptions: { fetchFn: loggedFetch, timeoutMs: 30_000 },

@@ -98,9 +98,10 @@ jobs:
         # replay. When the public demo answers, it is rebuilt against the
         # SDK's public-live First Map endpoint and replaces the vendored build
         # (SAMPLE_BUNDLES_LOCAL_OVERRIDE_IDS). When the demo does not answer,
-        # the vendored fixture build is published unchanged.
+        # the vendored fixture build is published unchanged. Layer ids are per
+        # service, so the probe reads the parcel layer's id from the service.
         env:
-          QUICKSTART_LIVE_ENDPOINT: https://demo.honua.io/rest/services/maui-parcels/FeatureServer/1
+          QUICKSTART_LIVE_SERVICE: https://demo.honua.io/rest/services/maui-parcels/FeatureServer
         run: |
           set -euo pipefail
           run_build() {
@@ -120,17 +121,27 @@ jobs:
             echo "::endgroup::"
           fi
           override_ids=""
-          if node -e '
-            const endpoint = process.env.QUICKSTART_LIVE_ENDPOINT;
-            fetch(`${endpoint}?f=json`, { signal: AbortSignal.timeout(15000) })
-              .then(async (response) => {
-                const body = await response.json();
-                if (!response.ok || body.error || !body.geometryType) throw new Error(`HTTP ${response.status}`);
+          if quickstart_endpoint="$(node -e '
+            const service = process.env.QUICKSTART_LIVE_SERVICE;
+            const name = new URL(service).pathname.split("/").at(-2);
+            const getJson = async (url) => {
+              const response = await fetch(url, { signal: AbortSignal.timeout(15000) });
+              const body = await response.json();
+              if (!response.ok || body.error) throw new Error(`HTTP ${response.status}`);
+              return body;
+            };
+            getJson(`${service}?f=json`)
+              .then(async ({ layers = [] }) => {
+                const layer = layers.find((entry) => entry.name === name) ?? (layers.length === 1 ? layers[0] : undefined);
+                if (!layer) throw new Error(`no ${name} layer`);
+                const endpoint = `${service}/${layer.id}`;
+                if (!(await getJson(`${endpoint}?f=json`)).geometryType) throw new Error("layer has no geometry");
+                console.log(endpoint);
               })
-              .catch((error) => { console.log(`public demo unavailable: ${error.message}`); process.exit(1); });
-          '; then
-            echo "Public demo answered; building maplibre-quickstart in public-live mode against $QUICKSTART_LIVE_ENDPOINT."
-            VITE_HONUA_QUICKSTART_ENDPOINT="$QUICKSTART_LIVE_ENDPOINT" \
+              .catch((error) => { console.error(`public demo unavailable: ${error.message}`); process.exit(1); });
+          ')"; then
+            echo "Public demo answered; building maplibre-quickstart in public-live mode against $quickstart_endpoint."
+            VITE_HONUA_QUICKSTART_ENDPOINT="$quickstart_endpoint" \
             VITE_HONUA_QUICKSTART_PROTOCOL="geoservices-feature-service" \
             VITE_HONUA_QUICKSTART_BASEMAP_STYLE="./__honua-quickstart__/basemap-style.json" \
               run_build demo:quickstart:build
