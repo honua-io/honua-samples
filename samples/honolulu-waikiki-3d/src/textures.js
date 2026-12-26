@@ -127,6 +127,51 @@ function paintRainbowBand(ctx, width, height) {
   }
 }
 
+function paintFacadeWindow(ctxA, ctxE, cell) {
+  const { palette, x, y, colW, rowH, floorHeat, rand, size } = cell;
+  const padX = colW * 0.14;
+  const padY = rowH * 0.31;
+  const winW = colW - padX * 2;
+  const winH = rowH - padY - rowH * 0.12;
+  if (winW < 1 || winH < 1) return;
+
+  if (palette.rainbowStripe && x > size * 0.32 && x < size * 0.68) {
+    ctxA.fillStyle = "rgba(20, 32, 46, 0.22)";
+    ctxA.fillRect(x + padX, y + padY, winW, winH);
+    return;
+  }
+
+  ctxA.fillStyle = rand() > 0.45 ? palette.glass : palette.glassAlt;
+  ctxA.fillRect(x + padX, y + padY, winW, winH);
+
+  ctxA.fillStyle = `rgba(210, 232, 248, ${(0.08 + rand() * 0.14).toFixed(2)})`;
+  ctxA.fillRect(x + padX, y + padY, winW * 0.55, winH * 0.45);
+
+  ctxA.fillStyle = palette.frame;
+  ctxA.fillRect(x + padX, y + padY + winH - Math.max(1, winH * 0.2), winW, 1);
+
+  if (rand() < floorHeat) {
+    ctxE.globalAlpha = 0.52 + rand() * 0.48;
+    ctxE.fillStyle = rand() > 0.22 ? palette.lit : "#ffd187";
+    ctxE.fillRect(x + padX, y + padY, winW, winH);
+    ctxE.globalAlpha = 1;
+  }
+}
+
+function paintFacadeRow(ctxA, ctxE, rowState) {
+  const { palette, row, size, rowH, colW, rand } = rowState;
+  const y = row * rowH;
+  ctxA.fillStyle = palette.slab;
+  ctxA.fillRect(0, y, size, Math.max(1.4, rowH * 0.22));
+  ctxA.fillStyle = "rgba(255,255,255,0.16)";
+  ctxA.fillRect(0, y + rowH * 0.22, size, 1);
+
+  const floorHeat = 0.22 + rand() * 0.56;
+  for (let c = 0; c < palette.cols; c += 1) {
+    paintFacadeWindow(ctxA, ctxE, { palette, x: c * colW, y, colW, rowH, floorHeat, rand, size });
+  }
+}
+
 function paintFacadeSet(palette) {
   const size = 512;
   const albedo = makeCanvas(size, size);
@@ -139,63 +184,14 @@ function paintFacadeSet(palette) {
   ctxA.fillRect(0, 0, size, size);
   ctxE.fillStyle = "#000000";
   ctxE.fillRect(0, 0, size, size);
-
-  if (palette.rainbowStripe) {
-    paintRainbowBand(ctxA, size, size);
-  }
+  if (palette.rainbowStripe) paintRainbowBand(ctxA, size, size);
 
   const rowH = size / palette.rows;
   const colW = size / palette.cols;
-
-  for (let r = 0; r < palette.rows; r += 1) {
-    const y = r * rowH;
-    // Recessed horizontal lanai slab shadow
-    ctxA.fillStyle = palette.slab;
-    ctxA.fillRect(0, y, size, Math.max(1.4, rowH * 0.22));
-    ctxA.fillStyle = "rgba(255,255,255,0.16)";
-    ctxA.fillRect(0, y + rowH * 0.22, size, 1);
-
-    // Subtle floor occupancy variation for realistic Honolulu night skyline
-    const floorHeat = 0.22 + rand() * 0.56;
-    for (let c = 0; c < palette.cols; c += 1) {
-      const x = c * colW;
-      const padX = colW * 0.14;
-      const padY = rowH * 0.31;
-      const winW = colW - padX * 2;
-      const winH = rowH - padY - rowH * 0.12;
-      if (winW < 1 || winH < 1) continue;
-
-      if (palette.rainbowStripe && x > size * 0.32 && x < size * 0.68) {
-        ctxA.fillStyle = "rgba(20, 32, 46, 0.22)";
-        ctxA.fillRect(x + padX, y + padY, winW, winH);
-        continue;
-      }
-
-      const shade = rand();
-      ctxA.fillStyle = shade > 0.45 ? palette.glass : palette.glassAlt;
-      ctxA.fillRect(x + padX, y + padY, winW, winH);
-
-      // Subtle sky glint gradient in window
-      ctxA.fillStyle = `rgba(210, 232, 248, ${(0.08 + rand() * 0.14).toFixed(2)})`;
-      ctxA.fillRect(x + padX, y + padY, winW * 0.55, winH * 0.45);
-
-      // Balcony railing bar
-      ctxA.fillStyle = palette.frame;
-      ctxA.fillRect(x + padX, y + padY + winH - Math.max(1, winH * 0.2), winW, 1);
-
-      // Warm glowing window at night
-      if (rand() < floorHeat) {
-        const bright = 0.52 + rand() * 0.48;
-        const tint = rand() > 0.22 ? palette.lit : "#ffd187";
-        ctxE.globalAlpha = bright;
-        ctxE.fillStyle = tint;
-        ctxE.fillRect(x + padX, y + padY, winW, winH);
-        ctxE.globalAlpha = 1;
-      }
-    }
+  for (let row = 0; row < palette.rows; row += 1) {
+    paintFacadeRow(ctxA, ctxE, { palette, row, size, rowH, colW, rand });
   }
 
-  // Fine plaster/concrete micro-grain
   ctxA.fillStyle = "rgba(255,255,255,0.025)";
   for (let i = 0; i < 420; i += 1) {
     ctxA.fillRect(rand() * size, rand() * size, 2, 1);

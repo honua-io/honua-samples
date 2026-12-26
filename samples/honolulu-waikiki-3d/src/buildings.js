@@ -39,6 +39,7 @@ czm_material czm_getMaterial(czm_materialInput materialInput) {
 
 const WAIKIKI_ORIGIN_WC = Cesium.Cartesian3.fromDegrees(-157.8265, 21.2755, 0);
 const WAIKIKI_UP_WC = Cesium.Cartesian3.normalize(WAIKIKI_ORIGIN_WC, new Cesium.Cartesian3());
+const PENTHOUSE_COLOR = Cesium.Color.fromCssColorString("#aba69c");
 
 function ringToFlatDegrees(ring) {
   const flat = [];
@@ -59,7 +60,7 @@ function computeCentroid(ring) {
   return [lon / count, lat / count];
 }
 
-function createBuildingMaterial(texSet, tileWidthM, tileHeightM, gloss) {
+function createBuildingMaterial(texSet, tileM, gloss) {
   return new Cesium.Material({
     fabric: {
       type: `HonuaFacade_${Math.random().toString(36).slice(2, 8)}`,
@@ -68,8 +69,8 @@ function createBuildingMaterial(texSet, tileWidthM, tileHeightM, gloss) {
         emissiveTex: texSet.emissiveUrl,
         camFromOriginWC: new Cesium.Cartesian3(),
         waikikiUpWC: WAIKIKI_UP_WC,
-        tileWidthM,
-        tileHeightM,
+        tileWidthM: tileM.w,
+        tileHeightM: tileM.h,
         nightFactor: 0.0,
         sunWarmth: 0.5,
         gloss,
@@ -104,160 +105,123 @@ function buildRoofPenthouseInstance(ring, topHeight, idKey) {
       vertexFormat: Cesium.PerInstanceColorAppearance.VERTEX_FORMAT,
     }),
     attributes: {
-      color: Cesium.ColorGeometryInstanceAttribute.fromColor(
-        Cesium.Color.fromCssColorString("#aba69c"),
-      ),
+      color: Cesium.ColorGeometryInstanceAttribute.fromColor(PENTHOUSE_COLOR),
     },
   });
 }
 
-export async function loadWaikikiBuildings(viewer, dataUrl = "./data/waikiki-buildings.geojson") {
-  const response = await fetch(dataUrl);
-  if (!response.ok) {
-    throw new Error(`Failed to fetch buildings (${response.status})`);
+function ensureWallBucket(state, style) {
+  if (state.wallBuckets.has(style)) return state.wallBuckets.get(style);
+  const bucket = {
+    style,
+    tileM: inferTileMeters(style),
+    gloss: style.includes("glass") ? 0.85 : 0.28,
+    instances: [],
+  };
+  state.wallBuckets.set(style, bucket);
+  return bucket;
+}
+
+function buildWallInstance(idKey, positions, count, heights) {
+  return new Cesium.GeometryInstance({
+    id: idKey,
+    geometry: new Cesium.WallGeometry({
+      positions,
+      minimumHeights: new Array(count).fill(heights.min),
+      maximumHeights: new Array(count).fill(heights.max),
+      vertexFormat: Cesium.MaterialAppearance.MaterialSupport.TEXTURED.vertexFormat,
+    }),
+  });
+}
+
+function buildRoofInstance(idKey, positions, maxHeight, roofHex) {
+  const roofColor = Cesium.Color.fromCssColorString(roofHex).brighten(0.06, new Cesium.Color());
+  return new Cesium.GeometryInstance({
+    id: idKey,
+    geometry: new Cesium.PolygonGeometry({
+      polygonHierarchy: new Cesium.PolygonHierarchy(positions),
+      height: maxHeight,
+      vertexFormat: Cesium.PerInstanceColorAppearance.VERTEX_FORMAT,
+    }),
+    attributes: { color: Cesium.ColorGeometryInstanceAttribute.fromColor(roofColor) },
+  });
+}
+
+function appendBuildingFeature(feature, index, state) {
+  const ring = feature?.geometry?.coordinates?.[0];
+  if (!ring || ring.length < 4) return;
+  const props = feature.properties || {};
+  const height = Math.max(3.5, Number(props.h) || 8.0);
+  const groundElev = Math.max(0, Number(props.e) || 0);
+  const minHeight = Math.max(-2, groundElev - 1.5 + (Number(props.mh) || 0));
+  const maxHeight = groundElev + height;
+  const style = state.textureLib[props.s] ? props.s : "warm_limestone";
+  const idKey = `bldg:${index}`;
+
+  state.metaById.set(idKey, {
+    name: props.n || (props.t ? `${props.t[0].toUpperCase()}${props.t.slice(1)} Building` : "Waikīkī Structure"),
+    heightM: height,
+    groundElevM: groundElev,
+    style,
+    type: props.t || "building",
+    heightSource: props.hs || "zoning-envelope",
+  });
+
+  const positions = Cesium.Cartesian3.fromDegreesArray(ringToFlatDegrees(ring));
+  ensureWallBucket(state, style).instances.push(buildWallInstance(idKey, positions, ring.length, { min: minHeight, max: maxHeight }));
+  state.roofInstances.push(buildRoofInstance(idKey, positions, maxHeight, state.textureLib[style].roofColor));
+  if (height >= 42 && ring.length <= 24) {
+    state.penthouseInstances.push(buildRoofPenthouseInstance(ring, maxHeight, idKey));
   }
-  const geojson = await response.json();
-  const textureLib = createFacadeTextureLibrary();
-  const metaById = new Map();
+}
 
-  const wallBuckets = new Map();
-  const roofInstances = [];
-  const penthouseInstances = [];
-
-  for (let i = 0; i < geojson.features.length; i += 1) {
-    const feat = geojson.features[i];
-    const ring = feat?.geometry?.coordinates?.[0];
-    if (!ring || ring.length < 4) continue;
-
-    const props = feat.properties || {};
-    const height = Math.max(3.5, Number(props.h) || 8.0);
-    const groundElev = Math.max(0, Number(props.e) || 0);
-    const minHeight = Math.max(-2, groundElev - 1.5 + (Number(props.mh) || 0));
-    const maxHeight = groundElev + height;
-    const style = textureLib[props.s] ? props.s : "warm_limestone";
-    const bucketKey = style;
-    const idKey = `bldg:${i}`;
-
-    metaById.set(idKey, {
-      name: props.n || (props.t ? `${props.t[0].toUpperCase()}${props.t.slice(1)} Building` : "Waikīkī Structure"),
-      heightM: height,
-      groundElevM: groundElev,
-      style,
-      type: props.t || "building",
-      heightSource: props.hs || "zoning-envelope",
-    });
-
-    if (!wallBuckets.has(bucketKey)) {
-      const isGlass = style.includes("glass");
-      const tileM = inferTileMeters(style);
-      wallBuckets.set(bucketKey, {
-        style,
-        tileWidthM: tileM.w,
-        tileHeightM: tileM.h,
-        gloss: isGlass ? 0.85 : 0.28,
-        instances: [],
-      });
-    }
-
-    const flat = ringToFlatDegrees(ring);
-    const positions = Cesium.Cartesian3.fromDegreesArray(flat);
-    const minHeights = new Array(ring.length).fill(minHeight);
-    const maxHeights = new Array(ring.length).fill(maxHeight);
-
-    wallBuckets.get(bucketKey).instances.push(
-      new Cesium.GeometryInstance({
-        id: idKey,
-        geometry: new Cesium.WallGeometry({
-          positions,
-          minimumHeights: minHeights,
-          maximumHeights: maxHeights,
-          vertexFormat: Cesium.MaterialAppearance.MaterialSupport.TEXTURED.vertexFormat,
-        }),
-      }),
-    );
-
-    const roofHex = textureLib[style].roofColor;
-    roofInstances.push(
-      new Cesium.GeometryInstance({
-        id: idKey,
-        geometry: new Cesium.PolygonGeometry({
-          polygonHierarchy: new Cesium.PolygonHierarchy(positions),
-          height: maxHeight,
-          vertexFormat: Cesium.PerInstanceColorAppearance.VERTEX_FORMAT,
-        }),
-        attributes: {
-          color: Cesium.ColorGeometryInstanceAttribute.fromColor(
-            Cesium.Color.fromCssColorString(roofHex).brighten(0.06, new Cesium.Color()),
-          ),
-        },
-      }),
-    );
-
-    if (height >= 42 && ring.length <= 24) {
-      penthouseInstances.push(buildRoofPenthouseInstance(ring, maxHeight, idKey));
-    }
-  }
-
-  const group = new Cesium.PrimitiveCollection();
+function addWallPrimitives(group, wallBuckets, textureLib) {
   const materials = [];
-
   for (const bucket of wallBuckets.values()) {
     if (bucket.instances.length === 0) continue;
-    const material = createBuildingMaterial(
-      textureLib[bucket.style],
-      bucket.tileWidthM,
-      bucket.tileHeightM,
-      bucket.gloss,
-    );
+    const material = createBuildingMaterial(textureLib[bucket.style], bucket.tileM, bucket.gloss);
     materials.push(material);
-
-    const primitive = new Cesium.Primitive({
-      geometryInstances: bucket.instances,
-      appearance: new Cesium.MaterialAppearance({
-        material,
-        faceForward: false,
-        closed: false,
-        translucent: false,
+    group.add(
+      new Cesium.Primitive({
+        geometryInstances: bucket.instances,
+        appearance: new Cesium.MaterialAppearance({
+          material,
+          faceForward: false,
+          closed: false,
+          translucent: false,
+        }),
+        asynchronous: true,
+        shadows: Cesium.ShadowMode.ENABLED,
       }),
-      asynchronous: true,
-      shadows: Cesium.ShadowMode.ENABLED,
-    });
-    group.add(primitive);
+    );
   }
+  return materials;
+}
 
+function addCapPrimitives(group, roofInstances, penthouseInstances) {
   if (roofInstances.length > 0) {
     group.add(
       new Cesium.Primitive({
         geometryInstances: roofInstances,
-        appearance: new Cesium.PerInstanceColorAppearance({
-          flat: false,
-          translucent: false,
-          closed: false,
-        }),
+        appearance: new Cesium.PerInstanceColorAppearance({ flat: false, translucent: false, closed: false }),
         asynchronous: true,
         shadows: Cesium.ShadowMode.ENABLED,
       }),
     );
   }
-
   if (penthouseInstances.length > 0) {
     group.add(
       new Cesium.Primitive({
         geometryInstances: penthouseInstances,
-        appearance: new Cesium.PerInstanceColorAppearance({
-          flat: false,
-          translucent: false,
-          closed: true,
-        }),
+        appearance: new Cesium.PerInstanceColorAppearance({ flat: false, translucent: false, closed: true }),
         asynchronous: true,
         shadows: Cesium.ShadowMode.ENABLED,
       }),
     );
   }
+}
 
-  viewer.scene.primitives.add(group);
-
-  // Keep camera-relative offset computed in JS float64 for razor-sharp close-up windows
+function bindCameraOffsetSync(viewer, materials) {
   const camOffsetScratch = new Cesium.Cartesian3();
   viewer.scene.preRender.addEventListener(() => {
     Cesium.Cartesian3.subtract(viewer.camera.positionWC, WAIKIKI_ORIGIN_WC, camOffsetScratch);
@@ -265,14 +229,34 @@ export async function loadWaikikiBuildings(viewer, dataUrl = "./data/waikiki-bui
       Cesium.Cartesian3.clone(camOffsetScratch, materials[i].uniforms.camFromOriginWC);
     }
   });
+}
+
+export async function loadWaikikiBuildings(viewer, dataUrl = "./data/waikiki-buildings.geojson") {
+  const response = await fetch(dataUrl);
+  if (!response.ok) throw new Error(`Failed to fetch buildings (${response.status})`);
+  const geojson = await response.json();
+
+  const state = {
+    textureLib: createFacadeTextureLibrary(),
+    metaById: new Map(),
+    wallBuckets: new Map(),
+    roofInstances: [],
+    penthouseInstances: [],
+  };
+  for (let i = 0; i < geojson.features.length; i += 1) {
+    appendBuildingFeature(geojson.features[i], i, state);
+  }
+
+  const group = new Cesium.PrimitiveCollection();
+  const materials = addWallPrimitives(group, state.wallBuckets, state.textureLib);
+  addCapPrimitives(group, state.roofInstances, state.penthouseInstances);
+  viewer.scene.primitives.add(group);
+  bindCameraOffsetSync(viewer, materials);
 
   return {
     collection: group,
-    count: metaById.size,
-    getMetadata(pickedObject) {
-      const id = pickedObject?.id;
-      return typeof id === "string" ? metaById.get(id) || null : null;
-    },
+    count: state.metaById.size,
+    getMetadata: (picked) => (typeof picked?.id === "string" ? state.metaById.get(picked.id) || null : null),
     setLighting({ nightFactor, sunWarmth }) {
       for (const mat of materials) {
         mat.uniforms.nightFactor = nightFactor;

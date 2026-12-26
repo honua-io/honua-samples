@@ -324,6 +324,12 @@
       "id": "maui-workbench",
       "disposition": "internal-qualification",
       "reason": "Linked analysis and numeric depth qualification; public promotion requires the complete approved Workbench journey and shared deployment."
+    },
+    {
+      "sourceRepo": "honua-samples",
+      "id": "honolulu-waikiki-3d",
+      "disposition": "internal-qualification",
+      "reason": "Draft CesiumJS 3D realism demo using open satellite/DEM defaults and optional Honua 3D stack endpoints; remains internal qualification pending live seeded Honua 3D Tiles and quantized-mesh hosting."
     }
   ]
 }

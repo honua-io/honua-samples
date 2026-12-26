@@ -1,4 +1,18 @@
-function catmullRom(p0, p1, p2, p3, t) {
+const WALK_KEYS = new Set([
+  "KeyW",
+  "KeyA",
+  "KeyS",
+  "KeyD",
+  "KeyQ",
+  "KeyE",
+  "ArrowUp",
+  "ArrowDown",
+  "ArrowLeft",
+  "ArrowRight",
+]);
+
+function catmullRom(points, t) {
+  const [p0, p1, p2, p3] = points;
   const t2 = t * t;
   const t3 = t2 * t;
   return (
@@ -14,140 +28,129 @@ function sampleKeyframeField(keyframes, field, u) {
   const segCount = keyframes.length - 1;
   const scaled = Math.max(0, Math.min(segCount - 1e-6, u * segCount));
   const i = Math.floor(scaled);
-  const t = scaled - i;
-  const p0 = keyframes[Math.max(0, i - 1)][field];
-  const p1 = keyframes[i][field];
-  const p2 = keyframes[Math.min(segCount, i + 1)][field];
-  const p3 = keyframes[Math.min(segCount, i + 2)][field];
-  return catmullRom(p0, p1, p2, p3, t);
+  const points = [
+    keyframes[Math.max(0, i - 1)][field],
+    keyframes[i][field],
+    keyframes[Math.min(segCount, i + 1)][field],
+    keyframes[Math.min(segCount, i + 2)][field],
+  ];
+  return catmullRom(points, scaled - i);
+}
+
+function evaluateTourFrame(tour, u) {
+  const kfs = tour.keyframes;
+  if (kfs.length < 2) return kfs[0];
+  return {
+    lon: sampleKeyframeField(kfs, "lon", u),
+    lat: sampleKeyframeField(kfs, "lat", u),
+    altM: Math.max(18, sampleKeyframeField(kfs, "altM", u)),
+    tLon: sampleKeyframeField(kfs, "tLon", u),
+    tLat: sampleKeyframeField(kfs, "tLat", u),
+    tAltM: Math.max(0, sampleKeyframeField(kfs, "tAltM", u)),
+  };
 }
 
 function lookFromTo(camera, frame) {
   const from = Cesium.Cartesian3.fromDegrees(frame.lon, frame.lat, frame.altM);
   const target = Cesium.Cartesian3.fromDegrees(frame.tLon, frame.tLat, frame.tAltM);
-  const direction = Cesium.Cartesian3.subtract(target, from, new Cesium.Cartesian3());
-  Cesium.Cartesian3.normalize(direction, direction);
-
+  const direction = Cesium.Cartesian3.normalize(
+    Cesium.Cartesian3.subtract(target, from, new Cesium.Cartesian3()),
+    new Cesium.Cartesian3(),
+  );
   const upRef = Cesium.Cartesian3.normalize(from, new Cesium.Cartesian3());
-  const right = Cesium.Cartesian3.cross(direction, upRef, new Cesium.Cartesian3());
-  Cesium.Cartesian3.normalize(right, right);
-  const up = Cesium.Cartesian3.cross(right, direction, new Cesium.Cartesian3());
-  Cesium.Cartesian3.normalize(up, up);
-
-  camera.setView({
-    destination: from,
-    orientation: { direction, up },
-  });
+  const right = Cesium.Cartesian3.normalize(
+    Cesium.Cartesian3.cross(direction, upRef, new Cesium.Cartesian3()),
+    new Cesium.Cartesian3(),
+  );
+  const up = Cesium.Cartesian3.normalize(
+    Cesium.Cartesian3.cross(right, direction, new Cesium.Cartesian3()),
+    new Cesium.Cartesian3(),
+  );
+  camera.setView({ destination: from, orientation: { direction, up } });
 }
 
-export function createCameraTourController(viewer, tours, callbacks) {
-  let activeTour = tours[0];
-  let playing = true;
-  let speed = 1.0;
-  let elapsedSec = 0;
-  let lastTickMs = performance.now();
-  let lastAppliedFrame = null;
+function applyKeyboardGlide(camera, pressedKeys, dtSec) {
+  if (pressedKeys.size === 0) return;
+  const step = Math.min(240, Math.max(25, camera.positionCartographic.height * 0.65)) * dtSec;
+  if (pressedKeys.has("KeyW") || pressedKeys.has("ArrowUp")) camera.moveForward(step);
+  if (pressedKeys.has("KeyS") || pressedKeys.has("ArrowDown")) camera.moveBackward(step);
+  if (pressedKeys.has("KeyA") || pressedKeys.has("ArrowLeft")) camera.moveLeft(step);
+  if (pressedKeys.has("KeyD") || pressedKeys.has("ArrowRight")) camera.moveRight(step);
+  if (pressedKeys.has("KeyQ")) camera.moveDown(step * 0.6);
+  if (pressedKeys.has("KeyE")) camera.moveUp(step * 0.6);
+}
 
-  const pressedKeys = new Set();
-
-  function evaluateFrame(tour, u) {
-    const kfs = tour.keyframes;
-    if (kfs.length < 2) return kfs[0];
-    return {
-      lon: sampleKeyframeField(kfs, "lon", u),
-      lat: sampleKeyframeField(kfs, "lat", u),
-      altM: Math.max(18, sampleKeyframeField(kfs, "altM", u)),
-      tLon: sampleKeyframeField(kfs, "tLon", u),
-      tLat: sampleKeyframeField(kfs, "tLat", u),
-      tAltM: Math.max(0, sampleKeyframeField(kfs, "tAltM", u)),
-    };
-  }
-
-  function applyWalkKeyboard(dtSec) {
-    if (pressedKeys.size === 0) return;
-    const camera = viewer.camera;
-    const moveStep = Math.min(240, Math.max(25, camera.positionCartographic.height * 0.65)) * dtSec;
-    if (pressedKeys.has("KeyW") || pressedKeys.has("ArrowUp")) camera.moveForward(moveStep);
-    if (pressedKeys.has("KeyS") || pressedKeys.has("ArrowDown")) camera.moveBackward(moveStep);
-    if (pressedKeys.has("KeyA") || pressedKeys.has("ArrowLeft")) camera.moveLeft(moveStep);
-    if (pressedKeys.has("KeyD") || pressedKeys.has("ArrowRight")) camera.moveRight(moveStep);
-    if (pressedKeys.has("KeyQ")) camera.moveDown(moveStep * 0.6);
-    if (pressedKeys.has("KeyE")) camera.moveUp(moveStep * 0.6);
-  }
-
-  function tick() {
-    const now = performance.now();
-    const dtSec = Math.min(0.1, Math.max(0, (now - lastTickMs) / 1000));
-    lastTickMs = now;
-
-    if (activeTour.mode === "spline" && playing) {
-      elapsedSec = (elapsedSec + dtSec * speed) % activeTour.durationSec;
-      const u = elapsedSec / activeTour.durationSec;
-      lastAppliedFrame = evaluateFrame(activeTour, u);
-      lookFromTo(viewer.camera, lastAppliedFrame);
-    } else {
-      applyWalkKeyboard(dtSec);
-    }
-  }
-
-  viewer.scene.preRender.addEventListener(tick);
-
-  // Never fight user drag/wheel — gracefully yield to free look
-  const canvas = viewer.scene.canvas;
-  const yieldToUser = () => {
-    if (playing && activeTour.mode === "spline") {
-      playing = false;
-      callbacks.onPlayStateChange?.(false);
-    }
-  };
-  canvas.addEventListener("pointerdown", yieldToUser, { passive: true });
-  canvas.addEventListener("wheel", yieldToUser, { passive: true });
-
+function bindUserInterrupts(canvas, pressedKeys, onInterrupt) {
+  canvas.addEventListener("pointerdown", onInterrupt, { passive: true });
+  canvas.addEventListener("wheel", onInterrupt, { passive: true });
   window.addEventListener("keydown", (event) => {
     const tag = event.target?.tagName;
     if (tag === "INPUT" || tag === "TEXTAREA") return;
-    if (["KeyW", "KeyA", "KeyS", "KeyD", "KeyQ", "KeyE", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(event.code)) {
-      yieldToUser();
+    if (WALK_KEYS.has(event.code)) {
+      onInterrupt();
       pressedKeys.add(event.code);
     }
   });
   window.addEventListener("keyup", (event) => {
     pressedKeys.delete(event.code);
   });
+}
 
-  function selectTour(tourId, startPlaying = true) {
+function createTourState(tours) {
+  return { activeTour: tours[0], playing: true, speed: 1.0, elapsedSec: 0, lastTickMs: performance.now(), pressedKeys: new Set() };
+}
+
+function advanceTourFrame(viewer, state) {
+  const now = performance.now();
+  const dtSec = Math.min(0.1, Math.max(0, (now - state.lastTickMs) / 1000));
+  state.lastTickMs = now;
+  if (state.activeTour.mode === "spline" && state.playing) {
+    state.elapsedSec = (state.elapsedSec + dtSec * state.speed) % state.activeTour.durationSec;
+    lookFromTo(viewer.camera, evaluateTourFrame(state.activeTour, state.elapsedSec / state.activeTour.durationSec));
+    return;
+  }
+  applyKeyboardGlide(viewer.camera, state.pressedKeys, dtSec);
+}
+
+export function createCameraTourController(viewer, tours, callbacks) {
+  const state = createTourState(tours);
+  const yieldToUser = () => {
+    if (state.playing && state.activeTour.mode === "spline") {
+      state.playing = false;
+      callbacks.onPlayStateChange?.(false);
+    }
+  };
+
+  bindUserInterrupts(viewer.scene.canvas, state.pressedKeys, yieldToUser);
+  viewer.scene.preRender.addEventListener(() => advanceTourFrame(viewer, state));
+
+  function applyTour(tourId, shouldPlay) {
     const found = tours.find((t) => t.id === tourId) || tours[0];
-    activeTour = found;
-    elapsedSec = 0;
-    playing = found.mode === "spline" && startPlaying;
-    lastTickMs = performance.now();
-
-    const frame = evaluateFrame(found, 0);
-    lookFromTo(viewer.camera, frame);
+    state.activeTour = found;
+    state.elapsedSec = 0;
+    state.playing = found.mode === "spline" && shouldPlay;
+    state.lastTickMs = performance.now();
+    lookFromTo(viewer.camera, evaluateTourFrame(found, 0));
     callbacks.onTourChange?.(found);
-    callbacks.onPlayStateChange?.(playing);
+    callbacks.onPlayStateChange?.(state.playing);
   }
 
   return {
-    getActiveTour: () => activeTour,
-    isPlaying: () => playing,
-    selectTour,
+    getActiveTour: () => state.activeTour,
+    isPlaying: () => state.playing,
+    startTour: (tourId) => applyTour(tourId, true),
+    previewTour: (tourId) => applyTour(tourId, false),
     jumpToProgress(u) {
-      if (activeTour.mode !== "spline") return;
-      elapsedSec = Math.max(0, Math.min(0.999, u)) * activeTour.durationSec;
-      lookFromTo(viewer.camera, evaluateFrame(activeTour, elapsedSec / activeTour.durationSec));
+      if (state.activeTour.mode !== "spline") return;
+      state.elapsedSec = Math.max(0, Math.min(0.999, u)) * state.activeTour.durationSec;
+      lookFromTo(viewer.camera, evaluateTourFrame(state.activeTour, state.elapsedSec / state.activeTour.durationSec));
     },
     togglePlay() {
-      if (activeTour.mode === "free") {
-        selectTour(tours[0].id, true);
-        return;
-      }
-      playing = !playing;
-      lastTickMs = performance.now();
-      callbacks.onPlayStateChange?.(playing);
+      if (state.activeTour.mode === "free") return applyTour(tours[0].id, true);
+      state.playing = !state.playing;
+      state.lastTickMs = performance.now();
+      callbacks.onPlayStateChange?.(state.playing);
     },
-    setSpeed(newSpeed) {
-      speed = newSpeed;
-    },
+    setSpeed: (newSpeed) => { state.speed = newSpeed; },
   };
 }

@@ -45,18 +45,7 @@ function hstHourToJulianDate(hourHst) {
   return Cesium.JulianDate.fromDate(date);
 }
 
-export function applySolarLighting(viewer, hourHst, onSurfaceUpdate) {
-  const julian = hstHourToJulianDate(hourHst);
-  viewer.clock.currentTime = julian;
-
-  const { elevationDeg, azimuthDeg } = computeHonoluluSunAngles(hourHst);
-
-  // Smooth artistic factors for sky warmth & night city glow
-  const nightFactor = clamp01((4.5 - elevationDeg) / 14.0);
-  const sunsetWindow = 1 - clamp01(Math.abs(elevationDeg - 7.5) / 16.0);
-  const sunWarmth = clamp01(sunsetWindow * (1 - nightFactor * 0.65));
-
-  const scene = viewer.scene;
+function applyAtmosphereAndSun(scene, nightFactor, sunWarmth) {
   scene.globe.enableLighting = true;
   scene.globe.dynamicAtmosphereLighting = true;
   scene.globe.dynamicAtmosphereLightingFromSun = true;
@@ -68,17 +57,15 @@ export function applySolarLighting(viewer, hourHst, onSurfaceUpdate) {
     scene.skyAtmosphere.brightnessShift = sunWarmth * 0.04 - nightFactor * 0.44;
   }
 
-  // Atmospheric aerial perspective tint matching Honolulu sky
   if (scene.fog) {
     scene.fog.enabled = true;
     scene.fog.density = 0.00024 + sunWarmth * 0.00018 + nightFactor * 0.00014;
     scene.fog.minimumBrightness = 0.04;
   }
 
-  // Golden/coral directional sun vs sapphire moonlight
   if (scene.light instanceof Cesium.SunLight) {
     scene.light.intensity = Math.max(0.45, 2.2 - nightFactor * 1.65);
-    const sunColor =
+    scene.light.color =
       nightFactor > 0.6
         ? Cesium.Color.fromCssColorString("#8ea8d8")
         : Cesium.Color.lerp(
@@ -87,21 +74,24 @@ export function applySolarLighting(viewer, hourHst, onSurfaceUpdate) {
             sunWarmth * 0.85,
             new Cesium.Color(),
           );
-    scene.light.color = sunColor;
   }
 
-  // Subtle background tint for space/horizon transitions & cleaner night sky
-  if (scene.skyBox) {
-    scene.skyBox.show = nightFactor < 0.35;
-  }
-  if (nightFactor > 0.55) {
-    scene.backgroundColor = Cesium.Color.fromCssColorString("#0b1629");
-  } else if (sunWarmth > 0.45) {
-    scene.backgroundColor = Cesium.Color.fromCssColorString("#24202b");
-  } else {
-    scene.backgroundColor = Cesium.Color.fromCssColorString("#112132");
-  }
+  if (scene.skyBox) scene.skyBox.show = nightFactor < 0.35;
+  if (nightFactor > 0.55) scene.backgroundColor = Cesium.Color.fromCssColorString("#0b1629");
+  else if (sunWarmth > 0.45) scene.backgroundColor = Cesium.Color.fromCssColorString("#24202b");
+  else scene.backgroundColor = Cesium.Color.fromCssColorString("#112132");
+}
 
+export function applySolarLighting(viewer, hourHst, onSurfaceUpdate) {
+  const julian = hstHourToJulianDate(hourHst);
+  viewer.clock.currentTime = julian;
+
+  const { elevationDeg, azimuthDeg } = computeHonoluluSunAngles(hourHst);
+  const nightFactor = clamp01((4.5 - elevationDeg) / 14.0);
+  const sunsetWindow = 1 - clamp01(Math.abs(elevationDeg - 7.5) / 16.0);
+  const sunWarmth = clamp01(sunsetWindow * (1 - nightFactor * 0.65));
+
+  applyAtmosphereAndSun(viewer.scene, nightFactor, sunWarmth);
   if (viewer.shadowMap) {
     viewer.shadowMap.darkness = 0.34 + (1 - nightFactor) * 0.16;
   }
@@ -117,8 +107,6 @@ export function applySolarLighting(viewer, hourHst, onSurfaceUpdate) {
     isoUtc: Cesium.JulianDate.toIso8601(julian),
   };
 
-  if (onSurfaceUpdate) {
-    onSurfaceUpdate(state);
-  }
+  if (onSurfaceUpdate) onSurfaceUpdate(state);
   return state;
 }
