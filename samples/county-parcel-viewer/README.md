@@ -18,8 +18,8 @@ its number (TMK on Maui), by street address or by clicking it on the map, and se
 - a link to that parcel you can copy and share;
 - a linked, paged parcel table and attribute inspection panel, with exact TMK filtering and bounded exports.
 
-It is a Vite app built on the published Honua JavaScript SDK (`@honua/sdk-js@0.7.0`) and
-application platform (`@honua/app-platform@0.7.0`), both pinned in `package-lock.json`, running on public Maui County demo data. It is not affiliated with the County of Maui.
+It is a Vite app built on the published Honua JavaScript SDK (`@honua/sdk-js@0.8.0`) and
+application platform (`@honua/app-platform@0.8.0`), both pinned in `package-lock.json`, running on public Maui County demo data. It is not affiliated with the County of Maui.
 
 | | |
 | --- | --- |
@@ -27,7 +27,7 @@ application platform (`@honua/app-platform@0.7.0`), both pinned in `package-lock
 | Level | Intermediate |
 | Time | About 20 minutes |
 | Prerequisites | Node.js 22.12 or later, a modern web browser, internet access |
-| Libraries | `@honua/sdk-js` and `@honua/app-platform` 0.7.0, `maplibre-gl` 6.4.1, `pmtiles` 4.5.0, `@fontsource` Public Sans 5.3.0 and Source Serif 4 5.3.1 |
+| Libraries | `@honua/sdk-js` and `@honua/app-platform` 0.8.0, `maplibre-gl` 6.4.1, `pmtiles` 4.5.0, `@fontsource` Public Sans 5.3.0 and Source Serif 4 5.3.1 |
 
 ## Data sources and freshness
 
