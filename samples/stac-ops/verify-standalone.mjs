@@ -46,6 +46,11 @@ test("standalone dashboard loads and switches its STAC source", { timeout: 60_00
     await page.locator("#source-input").fill("https://second.example.test");
     await page.getByRole("button", { name: "Apply", exact: true }).click();
     await expect(page.locator(".control-meta strong")).toHaveText("https://second.example.test");
+    await page.locator("#source-input").fill("https://unsaved.example.test");
+    await page.getByRole("button", { name: "Refresh live probes", exact: true }).click();
+    await expect(page.locator(".status-card-pass")).not.toHaveCount(0);
+    await expect(page.locator(".control-meta strong")).toHaveText("https://second.example.test");
+    assert.equal(requestedSources.has("https://unsaved.example.test"), false);
     assert.equal(new URL(page.url()).pathname, "/");
     await page.reload();
     await expect(page.locator(".control-meta strong")).toHaveText("https://second.example.test");

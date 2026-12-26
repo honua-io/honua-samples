@@ -3,7 +3,7 @@ using System.Text.Json.Serialization;
 
 namespace Honua.StacOpsDemo.Models;
 
-internal enum SignalLevel
+public enum SignalLevel
 {
     Pass,
     Warn,
@@ -17,13 +17,13 @@ internal sealed record StatusCard(
     string Summary,
     string Detail);
 
-internal sealed record CollectionSampleItem(
+public sealed record CollectionSampleItem(
     string Id,
     string? Datetime,
     string Summary,
     string[] ObservedPrefixes);
 
-internal sealed record CollectionInsight(
+public sealed record CollectionInsight(
     string Id,
     string Title,
     SignalLevel Level,
@@ -52,7 +52,7 @@ internal sealed record CollectionInsight(
     CollectionSampleItem[] SampleItems,
     string[] ObservedProperties);
 
-internal sealed record ExtensionInsight(
+public sealed record ExtensionInsight(
     string Key,
     string Label,
     SignalLevel Level,
@@ -62,14 +62,14 @@ internal sealed record ExtensionInsight(
     string Detail,
     string MetricSummary);
 
-internal sealed record QueryProbeInsight(
+public sealed record QueryProbeInsight(
     string Label,
     SignalLevel Level,
     string Verdict,
     string Detail,
     string RequestPath);
 
-internal sealed record RequestLedgerEntry(
+public sealed record RequestLedgerEntry(
     string Method,
     string Url,
     int StatusCode,
