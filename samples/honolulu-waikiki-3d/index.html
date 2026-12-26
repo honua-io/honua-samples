@@ -1,0 +1,307 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Honolulu &amp; Waikīkī — 3D Realism · Honua</title>
+    <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
+    <link
+      rel="stylesheet"
+      href="https://cdn.jsdelivr.net/npm/cesium@1.124.0/Build/Cesium/Widgets/widgets.css"
+    />
+    <link rel="stylesheet" href="./styles.css" />
+    <script>
+      window.CESIUM_BASE_URL = "https://cdn.jsdelivr.net/npm/cesium@1.124.0/Build/Cesium/";
+    </script>
+  </head>
+  <body>
+    <div id="cesiumContainer" aria-label="Interactive 3D scene of Honolulu and Waikiki"></div>
+
+    <div class="cinema-vignette" aria-hidden="true"></div>
+
+    <div id="bootOverlay" class="boot-overlay">
+      <div class="boot-card">
+        <div class="boot-kicker">OʻAHU · 21.2755° N, 157.8265° W</div>
+        <h1>Honolulu &amp; Waikīkī</h1>
+        <p id="bootStatus">Loading terrain relief and 5,553 Waikīkī footprints…</p>
+        <div class="boot-bar"><span id="bootProgress"></span></div>
+      </div>
+    </div>
+
+    <header class="hud-top hud-chrome">
+      <div class="title-lockup">
+        <span class="brand-dot" aria-hidden="true"></span>
+        <div>
+          <div class="eyebrow">HONUA 3D · CESIUMJS</div>
+          <div class="scene-title">Honolulu &amp; Waikīkī</div>
+        </div>
+      </div>
+
+      <div class="top-right-group">
+        <div id="telemetryChip" class="telemetry-chip" title="Camera, ground elevation, and solar geometry">
+          <div class="telemetry-item">
+            <span class="t-label">CAM ALT</span>
+            <span class="t-val" id="telAlt">—</span>
+          </div>
+          <span class="t-sep" aria-hidden="true"></span>
+          <div class="telemetry-item">
+            <span class="t-label">GROUND</span>
+            <span class="t-val" id="telGround">—</span>
+          </div>
+          <span class="t-sep" aria-hidden="true"></span>
+          <div class="telemetry-item">
+            <span class="t-label">SUN</span>
+            <span class="t-val" id="telSun">—</span>
+          </div>
+          <span class="t-sep" aria-hidden="true"></span>
+          <div class="telemetry-item">
+            <span class="t-label">POS</span>
+            <span class="t-val" id="telCoords">21.2755° N · 157.8265° W</span>
+          </div>
+        </div>
+
+        <button
+          id="sourcesToggle"
+          class="icon-pill"
+          type="button"
+          aria-expanded="false"
+          aria-controls="sourcesDrawer"
+          title="Honua 3D stack & optional imagery keys"
+        >
+          <span class="status-dot" id="honuaStatusDot" data-state="open"></span>
+          <span>Data Stack</span>
+        </button>
+
+        <button
+          id="hudCollapseBtn"
+          class="icon-pill icon-only"
+          type="button"
+          title="Toggle cinema mode (H)"
+          aria-label="Hide interface controls"
+        >
+          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8">
+            <path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7" />
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <button id="hudRestoreBtn" class="hud-restore" type="button" title="Show controls (H)">
+      Show Controls
+    </button>
+
+    <aside id="landmarkCard" class="landmark-card hud-chrome" hidden>
+      <div class="landmark-head">
+        <div>
+          <div class="landmark-kicker" id="lmDistrict">WAIKĪKĪ</div>
+          <h2 id="lmName">Building</h2>
+        </div>
+        <button id="lmClose" class="mini-close" type="button" aria-label="Close details">×</button>
+      </div>
+      <dl class="landmark-stats">
+        <div><dt>Height</dt><dd id="lmHeight">—</dd></div>
+        <div><dt>Base Elev.</dt><dd id="lmElev">—</dd></div>
+        <div><dt>Facade</dt><dd id="lmStyle">—</dd></div>
+        <div><dt>Source</dt><dd id="lmSource">—</dd></div>
+      </dl>
+    </aside>
+
+    <aside id="sourcesDrawer" class="sources-drawer" aria-hidden="true">
+      <div class="drawer-header">
+        <div>
+          <div class="eyebrow">DATA &amp; PROTOCOL STACK</div>
+          <h2>Honua 3D Connections</h2>
+        </div>
+        <button id="drawerClose" class="mini-close" type="button" aria-label="Close Data Stack">×</button>
+      </div>
+
+      <div class="drawer-scroll">
+        <section class="drawer-section">
+          <div class="section-label">Active Default Layers (Zero Key)</div>
+          <ul class="source-list">
+            <li>
+              <span class="badge badge-ok">LIVE</span>
+              <div>
+                <strong>Satellite Imagery</strong>
+                <span>ArcGIS World Imagery (CORS open)</span>
+              </div>
+            </li>
+            <li>
+              <span class="badge badge-ok" id="terrainBadge">LIVE</span>
+              <div>
+                <strong>3D Terrain Relief</strong>
+                <span id="terrainSourceDesc">ArcGIS WorldElevation3D (Diamond Head &amp; Koʻolau)</span>
+              </div>
+            </li>
+            <li>
+              <span class="badge badge-local">LOCAL</span>
+              <div>
+                <strong>Waikīkī Architecture &amp; Canopy</strong>
+                <span>5,553 OSM footprints + 800 palms/banyans (ODbL)</span>
+              </div>
+            </li>
+          </ul>
+        </section>
+
+        <section class="drawer-section">
+          <div class="section-label">Honua Server Endpoints</div>
+          <p class="drawer-hint">
+            Connect any running Honua Server (or pass <code>?honuaUrl=...</code> in the URL) to overlay
+            hosted 3D Tiles, Quantized-Mesh Terrain, Elevation &amp; Sun/Shadow, and experimental GeoVolumes.
+          </p>
+
+          <label class="field">
+            <span>Server URL</span>
+            <input id="honuaUrlInput" type="url" placeholder="https://demo.honua.io" autocomplete="off" />
+          </label>
+          <div class="field-row">
+            <label class="field">
+              <span>Scene ID (3D Tiles)</span>
+              <input id="sceneIdInput" type="text" value="honolulu-waikiki" autocomplete="off" />
+            </label>
+            <label class="field">
+              <span>DEM Dataset ID</span>
+              <input id="datasetIdInput" type="text" value="oahu-dem" autocomplete="off" />
+            </label>
+          </div>
+          <div class="drawer-actions">
+            <button id="honuaConnectBtn" class="btn-primary" type="button">Probe &amp; Connect</button>
+            <button id="honuaDisconnectBtn" class="btn-ghost" type="button">Use Open Defaults</button>
+          </div>
+
+          <ul class="endpoint-status-list" id="honuaEndpoints">
+            <li data-key="tiles3d">
+              <div class="ep-head">
+                <strong>3D Tiles Scene</strong>
+                <span class="ep-pill" data-state="idle">IDLE</span>
+              </div>
+              <code>/scenes/{sceneId}/tileset.json</code>
+              <span class="ep-detail">Ready to probe</span>
+            </li>
+            <li data-key="quantizedMesh">
+              <div class="ep-head">
+                <strong>Quantized-Mesh Terrain</strong>
+                <span class="ep-pill" data-state="idle">IDLE</span>
+              </div>
+              <code>/terrain/{datasetId}/layer.json</code>
+              <span class="ep-detail">Ready to probe</span>
+            </li>
+            <li data-key="elevation">
+              <div class="ep-head">
+                <strong>Elevation &amp; Sun/Shadow</strong>
+                <span class="ep-pill" data-state="idle">IDLE</span>
+              </div>
+              <code>/elevation/{datasetId}/{value,profile,sun-shadow}</code>
+              <span class="ep-detail">Ready to probe</span>
+            </li>
+            <li data-key="geovolumes">
+              <div class="ep-head">
+                <strong>OGC API - 3D GeoVolumes <em class="exp-tag">Experimental / Draft</em></strong>
+                <span class="ep-pill" data-state="idle">IDLE</span>
+              </div>
+              <code>/ogc/geovolumes/collections</code>
+              <span class="ep-detail">Draft discovery surface — optional</span>
+            </li>
+          </ul>
+        </section>
+
+        <section class="drawer-section">
+          <div class="section-label">Optional Provider Keys (Client-Only)</div>
+          <p class="drawer-hint">
+            Never stored on a server and never required for the default experience.
+          </p>
+          <label class="field">
+            <span>Cesium ion Token (World Terrain / OSM Buildings)</span>
+            <input id="ionTokenInput" type="password" placeholder="Optional eyJ…" autocomplete="off" />
+          </label>
+          <label class="field">
+            <span>Google Photorealistic 3D Tiles Key</span>
+            <input id="googleKeyInput" type="password" placeholder="Optional AIza…" autocomplete="off" />
+          </label>
+          <div class="drawer-actions">
+            <button id="applyKeysBtn" class="btn-ghost" type="button">Apply Keys</button>
+          </div>
+          <div id="keysFeedback" class="drawer-feedback" aria-live="polite"></div>
+        </section>
+
+        <section class="drawer-section">
+          <div class="section-label">Scene Layers</div>
+          <div class="toggle-grid">
+            <label class="toggle-item"><input type="checkbox" id="togBuildings" checked /> Buildings (5,553)</label>
+            <label class="toggle-item"><input type="checkbox" id="togTrees" checked /> Palms &amp; Canopy (800)</label>
+            <label class="toggle-item"><input type="checkbox" id="togWater" checked /> Ocean Reef &amp; Canal</label>
+            <label class="toggle-item"><input type="checkbox" id="togShadows" checked /> Solar Shadows</label>
+            <label class="toggle-item"><input type="checkbox" id="togLights" checked /> Night Avenue Glow</label>
+          </div>
+        </section>
+
+        <section class="drawer-section attribution-note">
+          Buildings, canal &amp; trees: © OpenStreetMap contributors (ODbL). Imagery &amp; elevation:
+          Esri, USGS, NOAA, NGA, CGIAR, GEBCO. Built with CesiumJS &amp; Honua.
+        </section>
+      </div>
+    </aside>
+
+    <footer class="hud-bottom hud-chrome">
+      <div class="tour-bar">
+        <button id="playPauseBtn" class="play-btn" type="button" title="Play / Pause tour (Space)" aria-label="Pause cinematic tour">
+          <svg id="iconPause" viewBox="0 0 24 24" width="14" height="14" fill="currentColor">
+            <rect x="6" y="4" width="4" height="16" rx="1" />
+            <rect x="14" y="4" width="4" height="16" rx="1" />
+          </svg>
+          <svg id="iconPlay" viewBox="0 0 24 24" width="14" height="14" fill="currentColor" hidden>
+            <path d="M7 4l13 8-13 8V4z" />
+          </svg>
+        </button>
+
+        <nav class="waypoint-pills" id="waypointPills" aria-label="Cinematic camera tours">
+          <!-- populated from config.js -->
+        </nav>
+
+        <div class="speed-group" role="group" aria-label="Tour speed">
+          <button class="speed-btn" data-speed="0.5" type="button">0.5×</button>
+          <button class="speed-btn active" data-speed="1" type="button">1×</button>
+          <button class="speed-btn" data-speed="1.75" type="button">1.75×</button>
+        </div>
+      </div>
+
+      <div class="solar-bar">
+        <div class="solar-readout">
+          <span class="t-label">LOCAL TIME (HST)</span>
+          <span class="solar-clock" id="solarClock">17:38</span>
+          <span class="solar-phase" id="solarPhase">Golden Hour</span>
+        </div>
+
+        <input
+          id="timeSlider"
+          type="range"
+          min="5"
+          max="23.5"
+          step="0.05"
+          value="17.63"
+          aria-label="Time of day in Hawaii Standard Time"
+        />
+
+        <div class="phase-presets" id="phasePresets" aria-label="Lighting presets">
+          <button type="button" data-hour="6.3">Dawn</button>
+          <button type="button" data-hour="12.5">Midday</button>
+          <button type="button" data-hour="17.63" class="active">Golden</button>
+          <button type="button" data-hour="19.1">Sunset</button>
+          <button type="button" data-hour="20.4">Night</button>
+        </div>
+      </div>
+    </footer>
+
+    <div id="walkHint" class="walk-hint" hidden>
+      Drag to look · Scroll to zoom · <strong>WASD</strong> glide · <strong>Space</strong> pause tour · <strong>H</strong> cinema mode
+    </div>
+
+    <div id="captionToast" class="caption-toast hud-chrome">
+      <div class="cap-kicker" id="capKicker">TOUR 01</div>
+      <div class="cap-title" id="capTitle">Diamond Head → Waikīkī</div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/cesium@1.124.0/Build/Cesium/Cesium.js"></script>
+    <script type="module" src="./src/main.js"></script>
+  </body>
+</html>

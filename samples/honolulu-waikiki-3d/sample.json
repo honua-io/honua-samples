@@ -1,0 +1,38 @@
+{
+  "id": "honolulu-waikiki-3d",
+  "title": "Honolulu & Waikiki 3D Realism",
+  "description": "Cinematic CesiumJS 3D scene of Waikiki, Diamond Head (Leahi), and Ala Wai Canal with 5,553 real OpenStreetMap buildings, dynamic solar lighting and night windows, and configurable Honua 3D Tiles, Quantized-Mesh Terrain, Elevation, and experimental OGC API - 3D GeoVolumes wiring.",
+  "contentKind": "project",
+  "learning": {
+    "goal": "explore-imagery-3d",
+    "level": "intermediate",
+    "estimatedMinutes": 10,
+    "prerequisites": [
+      "Modern browser with WebGL enabled"
+    ]
+  },
+  "dataMode": "fixture",
+  "auth": "none",
+  "capabilities": [
+    "serve.3d-tiles-scene",
+    "serve.elevation",
+    "analytics.sun-shadow",
+    "raster.terrain-rgb",
+    "scene.catalog"
+  ],
+  "sdks": [
+    "rest"
+  ],
+  "protocols": [
+    "3d-tiles",
+    "quantized-mesh-1.0",
+    "honua-elevation-rest",
+    "ogc-api-3d-geovolumes-draft"
+  ],
+  "edition": "community",
+  "entrypoint": {
+    "type": "python",
+    "command": "python3 -m http.server 4173"
+  },
+  "status": "draft"
+}
