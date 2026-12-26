@@ -1,0 +1,48 @@
+<section class="panel panel-span-2">
+    <div class="panel-header">
+        <div>
+            <p class="panel-kicker">Ledger</p>
+            <h2>Request and cache evidence</h2>
+        </div>
+        <p class="panel-caption">Every probe request with status, duration, validators, and diagnostic note.</p>
+    </div>
+    <div class="ledger-table-wrapper">
+        <table class="ledger-table">
+            <thead>
+                <tr>
+                    <th>Request</th>
+                    <th>Status</th>
+                    <th>Duration</th>
+                    <th>ETag</th>
+                    <th>Cache</th>
+                    <th>Age</th>
+                    <th>Note</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var entry in Entries)
+                {
+                    <tr>
+                        <td>
+                            <div class="request-cell">
+                                <strong>@entry.Method</strong>
+                                <span>@entry.Url</span>
+                            </div>
+                        </td>
+                        <td>@entry.StatusCode</td>
+                        <td>@($"{entry.DurationMs.ToString(CultureInfo.InvariantCulture)} ms")</td>
+                        <td class="etag-value">@DashboardFormatting.Shorten(entry.ETag)</td>
+                        <td>@(entry.CacheControl ?? "none")</td>
+                        <td>@(entry.Age ?? "-")</td>
+                        <td>@(entry.Note ?? "-")</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</section>
+
+@code {
+    [Parameter, EditorRequired]
+    public RequestLedgerEntry[] Entries { get; set; } = [];
+}

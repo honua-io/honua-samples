@@ -1,8 +1,8 @@
 // Copyright (c) Honua Geo Inc. All rights reserved.
 // Licensed under the Fair Core License, Version 1.0, ALv2 Future License. See LICENSE in the project root.
 
-using System.Reflection;
 using FluentAssertions;
+using Honua.StacOpsDemo.Services;
 
 namespace Honua.Samples.StacOps.Tests;
 
@@ -11,9 +11,9 @@ public sealed class StacOpsDashboardLoadCoordinatorTests
     [Fact]
     public void BeginLoad_NewLoadCancelsPreviousLoadAndKeepsOnlyCurrentActive()
     {
-        var coordinator = CreateCoordinator();
-        using var firstLoad = BeginLoad(coordinator);
-        using var secondLoad = BeginLoad(coordinator);
+        using var coordinator = new DashboardLoadCoordinator();
+        using var firstLoad = coordinator.BeginLoad();
+        using var secondLoad = coordinator.BeginLoad();
 
         firstLoad.Token.IsCancellationRequested.Should().BeTrue();
         firstLoad.IsActive.Should().BeFalse();
@@ -24,57 +24,26 @@ public sealed class StacOpsDashboardLoadCoordinatorTests
     [Fact]
     public void CancelActiveLoad_CancelsCurrentLoadAndClearsActiveState()
     {
-        var coordinator = CreateCoordinator();
-        using var load = BeginLoad(coordinator);
+        using var coordinator = new DashboardLoadCoordinator();
+        using var load = coordinator.BeginLoad();
 
-        CancelActiveLoad(coordinator);
+        coordinator.CancelActiveLoad();
 
         load.Token.IsCancellationRequested.Should().BeTrue();
         load.IsActive.Should().BeFalse();
     }
 
-    private static object CreateCoordinator()
+    [Fact]
+    public void SourceState_TracksAppliedSourceIndependentlyOfUnsavedDraft()
     {
-        return Activator.CreateInstance(CoordinatorType, nonPublic: true)
-            ?? throw new InvalidOperationException("Could not create the dashboard load coordinator.");
-    }
+        var state = new DashboardSourceState();
+        state.SyncFromLocation("https://applied.example");
+        state.InputText = "https://unsaved.example";
 
-    private static LoadHandleProxy BeginLoad(object coordinator)
-    {
-        var handle = BeginLoadMethod.Invoke(coordinator, parameters: null)
-            ?? throw new InvalidOperationException("BeginLoad returned null.");
-        return new LoadHandleProxy(handle);
-    }
-
-    private static void CancelActiveLoad(object coordinator)
-    {
-        CancelActiveLoadMethod.Invoke(coordinator, parameters: null);
-    }
-
-    private static readonly Type CoordinatorType =
-        typeof(Honua.StacOpsDemo.Services.DashboardLoadCoordinator);
-
-    private static readonly MethodInfo BeginLoadMethod =
-        CoordinatorType.GetMethod("BeginLoad", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic)
-        ?? throw new InvalidOperationException("Could not find BeginLoad.");
-
-    private static readonly MethodInfo CancelActiveLoadMethod =
-        CoordinatorType.GetMethod("CancelActiveLoad", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic)
-        ?? throw new InvalidOperationException("Could not find CancelActiveLoad.");
-
-    private readonly record struct LoadHandleProxy(object Value) : IDisposable
-    {
-        public CancellationToken Token =>
-            (CancellationToken)(Value.GetType().GetProperty("Token")?.GetValue(Value)
-                ?? throw new InvalidOperationException("Could not read Token."));
-
-        public bool IsActive =>
-            (bool)(Value.GetType().GetProperty("IsActive")?.GetValue(Value)
-                ?? throw new InvalidOperationException("Could not read IsActive."));
-
-        public void Dispose()
-        {
-            ((IDisposable)Value).Dispose();
-        }
+        state.AppliedSource.Should().Be("https://applied.example");
+        state.NormalizeDraftForApply().Should().Be("https://unsaved.example");
+        state.ClearDraft().Should().BeNull();
+        state.InputText.Should().BeEmpty();
+        state.AppliedSource.Should().Be("https://applied.example");
     }
 }

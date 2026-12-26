@@ -1,0 +1,29 @@
+<section class="panel">
+    <div class="panel-header">
+        <div>
+            <p class="panel-kicker">Extensions</p>
+            <h2>Declaration versus observation</h2>
+        </div>
+        <p class="panel-caption">Declared `stac_extensions` remain authoritative; namespaced fields are only heuristic evidence.</p>
+    </div>
+    <div class="stack-table">
+        @foreach (var extension in Extensions)
+        {
+            <article class="@($"stack-row stack-row-{DashboardFormatting.GetLevelCss(extension.Level)}")">
+                <div class="stack-row-header">
+                    <strong>@extension.Label</strong>
+                    <span class="@($"signal-pill signal-pill-{DashboardFormatting.GetLevelCss(extension.Level)}")">@extension.Verdict</span>
+                </div>
+                <p>@extension.DeclaredSummary</p>
+                <p>@extension.ObservedSummary</p>
+                <p>@extension.Detail</p>
+                <p class="metric-note">@extension.MetricSummary</p>
+            </article>
+        }
+    </div>
+</section>
+
+@code {
+    [Parameter, EditorRequired]
+    public ExtensionInsight[] Extensions { get; set; } = [];
+}

@@ -1,0 +1,134 @@
+<article class="@($"collection-card collection-card-{DashboardFormatting.GetLevelCss(Collection.Level)}")">
+    <div class="collection-heading">
+        <div>
+            <p class="collection-id">@Collection.Id</p>
+            <h3>@Collection.Title</h3>
+        </div>
+        <span class="@($"signal-pill signal-pill-{DashboardFormatting.GetLevelCss(Collection.Level)}")">@Collection.Verdict</span>
+    </div>
+    <p class="collection-detail">@Collection.Detail</p>
+    <dl class="metric-grid">
+        <div>
+            <dt>Matched</dt>
+            <dd>@(Collection.NumberMatched?.ToString(CultureInfo.InvariantCulture) ?? Collection.SampleCount.ToString(CultureInfo.InvariantCulture))</dd>
+        </div>
+        <div>
+            <dt>Latest sample</dt>
+            <dd>@(Collection.LatestObservedDatetime ?? "missing")</dd>
+        </div>
+        <div>
+            <dt>Listing extent end</dt>
+            <dd>@(Collection.AdvertisedLatestDatetime ?? "open")</dd>
+        </div>
+        <div>
+            <dt>Items link</dt>
+            <dd>@(Collection.HasItemsLink ? "present" : "missing")</dd>
+        </div>
+        <div>
+            <dt>Paging</dt>
+            <dd>@(Collection.SupportsPaging ? "observed" : "single page")</dd>
+        </div>
+        <div>
+            <dt>License</dt>
+            <dd>@(Collection.License ?? "unspecified")</dd>
+        </div>
+        <div>
+            <dt>Listing ETag</dt>
+            <dd class="etag-value">@DashboardFormatting.Shorten(Collection.CollectionListETag)</dd>
+        </div>
+        <div>
+            <dt>Detail ETag</dt>
+            <dd class="etag-value">@DashboardFormatting.Shorten(Collection.DetailETag)</dd>
+        </div>
+    </dl>
+    <div class="tag-section">
+        <p class="tag-heading">Declared extensions</p>
+        <div class="tag-row">
+            @if (Collection.DeclaredExtensions.Length == 0)
+            {
+                <span class="tag tag-muted">none declared</span>
+            }
+            else
+            {
+                @foreach (var extension in Collection.DeclaredExtensions)
+                {
+                    <span class="tag tag-declared">@extension</span>
+                }
+            }
+        </div>
+    </div>
+    <div class="tag-section">
+        <p class="tag-heading">Observed prefixes</p>
+        <div class="tag-row">
+            @if (Collection.ObservedPrefixes.Length == 0)
+            {
+                <span class="tag tag-muted">no namespaced fields sampled</span>
+            }
+            else
+            {
+                @foreach (var prefix in Collection.ObservedPrefixes)
+                {
+                    <span class="tag tag-observed">@prefix</span>
+                }
+            }
+        </div>
+    </div>
+    <div class="tag-section">
+        <p class="tag-heading">Keywords</p>
+        <div class="tag-row">
+            @if (Collection.Keywords.Length == 0)
+            {
+                <span class="tag tag-muted">none</span>
+            }
+            else
+            {
+                @foreach (var keyword in Collection.Keywords)
+                {
+                    <span class="tag tag-neutral">@keyword</span>
+                }
+            }
+        </div>
+    </div>
+    <div class="sample-metrics">
+        <span>@(Collection.EoMetric ?? "No EO metric sampled")</span>
+        <span>@(Collection.ProjectionMetric ?? "No projection metric sampled")</span>
+        <span>@(Collection.ViewMetric ?? "No view metric sampled")</span>
+    </div>
+    <div class="sample-items">
+        <p class="tag-heading">Sample items</p>
+        @if (Collection.SampleItems.Length == 0)
+        {
+            <p class="empty-copy">No item sample returned for this collection.</p>
+        }
+        else
+        {
+            <ul>
+                @foreach (var item in Collection.SampleItems)
+                {
+                    <li>
+                        <strong>@item.Summary</strong>
+                        <span>@(item.Datetime ?? "datetime missing")</span>
+                        <span>@(item.ObservedPrefixes.Length == 0 ? "no extension prefixes" : string.Join(", ", item.ObservedPrefixes))</span>
+                    </li>
+                }
+            </ul>
+        }
+    </div>
+    @if (Collection.DriftNotes.Length > 0)
+    {
+        <div class="drift-box">
+            <p class="tag-heading">Drift findings</p>
+            <ul>
+                @foreach (var note in Collection.DriftNotes)
+                {
+                    <li>@note</li>
+                }
+            </ul>
+        </div>
+    }
+</article>
+
+@code {
+    [Parameter, EditorRequired]
+    public CollectionInsight Collection { get; set; } = default!;
+}

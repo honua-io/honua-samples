@@ -1,0 +1,27 @@
+<section class="panel">
+    <div class="panel-header">
+        <div>
+            <p class="panel-kicker">Workbench</p>
+            <h2>Search and paging probes</h2>
+        </div>
+        <p class="panel-caption">Live query probes against the STAC API surface with pass, warn, and fail states.</p>
+    </div>
+    <div class="stack-table">
+        @foreach (var probe in QueryProbes)
+        {
+            <article class="@($"stack-row stack-row-{DashboardFormatting.GetLevelCss(probe.Level)}")">
+                <div class="stack-row-header">
+                    <strong>@probe.Label</strong>
+                    <span class="@($"signal-pill signal-pill-{DashboardFormatting.GetLevelCss(probe.Level)}")">@probe.Verdict</span>
+                </div>
+                <p>@probe.Detail</p>
+                <code>@probe.RequestPath</code>
+            </article>
+        }
+    </div>
+</section>
+
+@code {
+    [Parameter, EditorRequired]
+    public QueryProbeInsight[] QueryProbes { get; set; } = [];
+}
