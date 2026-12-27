@@ -4,7 +4,7 @@
 Reads examples from fetched refs, never the working tree: origin/trunk by default, or the revisions given by --sdk-ref
 (use the released honua-sdk-js tag the samples pin) and --samples-ref. Run `git fetch --tags` in all three first. Hand-written fields: category, title, one-line description, API names and lifecycle status. Read from git: README (rendered to HTML), the main source file (trimmed) and package/sample metadata.
 
-Usage: python3 -I sdk_samples.py --root /path/to/workspace --output /path/to/catalog.json --sdk-ref js-sdk-v0.4.0
+Usage: python3 -I sdk_samples.py --root /path/to/workspace --output /path/to/catalog.json --sdk-ref js-sdk-v0.8.0
 The workspace folder must hold all three repositories with freshly fetched refs.
 """
 import argparse, html, json, os, re, subprocess
@@ -36,11 +36,15 @@ CATALOG = [
     ("pmtiles-static", SDK_REPO, "maps", "PMTiles static basemap", "A basemap from one .pmtiles archive on static hosting; the runtime registers pmtiles:// and reads the archive metadata.", ["describePmtilesArchive", "isPmtilesProtocolRegistered", "loadMapPackage", "HonuaClient"], ['TypeScript'], {}),
     ("temporal-playback", SDK_REPO, "maps", "Temporal playback", "Animate a month of events with createTemporalPlayback, styled by a classBreaksRenderer and its legend.", ["createTemporalPlayback", "classBreaksRenderer", "renderer.legendItems"], ['TypeScript'], {}),
     ("imagery-cog-quickstart", SDK_REPO, "maps", "Imagery and terrain journey", "Search STAC by extent, date and cloud cover, open a COG on MapLibre and sample an elevation profile.", ["connect", "HonuaClient.stac().search", "openStacCogAsset", "mountStacCogAssetToMapLibre", "sampleElevationProfile"], ['TypeScript'], {}),
+    ("honua-platform-showcase", SDK_REPO, "maps", "Honua Platform Showcase", "Full-bleed Oʻahu coastal operations app combining H3 hex aggregation, Geo-CSV parsing, branch versioning, static maps, and Honua Web Components.", ["HonuaClient", "VersionManagementClient", "StaticMapClient", "createTemporalPlayback", "readCsvFeatures", "createHonuaWebComponentController"], ['TypeScript'], {}),
+    ("printing-static-map", SDK_REPO, "maps", "Printing & Static Map Studio", "Cartographic print layout export and viewport-linked static map URLs over Honolulu.", ["HonuaClient", "PrintingClient", "StaticMapClient", "<honua-print-export>"], ['TypeScript'], {}),
+    ("waikiki-3d-scene", SDK_REPO, "maps", "Waikīkī & Diamond Head 3D Scene", "Pitched 3D coastal skyline and solar-shadow scene with saved camera bookmarks, atmosphere presets, and 3D measurement.", ["createSceneStore", "<honua-sun-study>", "<honua-scene-bookmarks>", "<honua-scene-measurement>"], ['TypeScript'], {}),
 
     ("maui-311", SAMPLES_REPO, "maps", "311 operations", "Labelled service-request exercises over public Maui geography.", ["HonuaClient"], ['TypeScript'], {}),
     ("maui-emergency", SAMPLES_REPO, "maps", "Emergency preparedness exercise", "Public geography and explicitly fictional shelter and road-status records.", ["HonuaClient"], ['TypeScript'], {}),
     ("maui-public-works", SAMPLES_REPO, "maps", "Public works assets", "Public road and bridge sources with labelled inspection exercises.", ["HonuaClient"], ['TypeScript'], {}),
     ("maui-public-map", SAMPLES_REPO, "maps", "Public fire-station map", "Import real Maui fire stations, seal a Studio map version and request public publication; on the default server a human approves it.", ["admin REST imports", "Studio maps", "MCP honua_list_layers"], ['Node'], {}),
+    ("honolulu-waikiki-3d", SAMPLES_REPO, "maps", "Honolulu & Waikiki 3D Realism", "CesiumJS 3D scene of Waikiki, Diamond Head, and Ala Wai Canal with solar lighting and optional Honua 3D Tiles and terrain wiring.", ["3D Tiles", "Quantized-Mesh", "Honua elevation REST"], ['HTML'], {}),
     ("county-parcel-viewer", SAMPLES_REPO, "query", "County parcel viewer", "Find a parcel by TMK, address or click and see the zoning and FEMA flood zones that cover it, with shares.", ["connect", "QueryBuilder", "HonuaGeocodingClient", "esriGeometryToGeoJSON", "registerPmtilesSource"], ['TypeScript'], {}),
     ("geocoding-quickstart", SDK_REPO, "query", "Address to pin", "One HonuaGeocodingClient.forwardGeocode() request; the chosen candidate becomes a synchronized MapLibre pin.", ["HonuaGeocodingClient", "forwardGeocode"], ['TypeScript'], {}),
     ("geocode-single-line", SAMPLES_REPO, "query", "Geocode one address", "Send one anonymous request to a GeocodeServer and print the best candidate.", ["GeocodeServer findAddressCandidates"], ['Node'], {}),
@@ -48,10 +52,13 @@ CATALOG = [
     ("overture-geoparquet", SDK_REPO, "query", "Overture columnar lab", "A protocol-neutral spatial query on GeoParquet through DuckDB-WASM, with one bounded policy.", ["GeoparquetRuntime", "createBrowserDuckDbDriver", "geoparquetResolver", "createDataset"], ['TypeScript'], {}),
 
     ("sketch-editing", SDK_REPO, "edit", "Sketch editing with terra-draw", "Draw, edit and delete through one edit-sketch workflow with snapping, undo and redo, then applyEdits.", ["createEditSketchWorkflow", "createSnapIndex", "createTerraDrawSketch", "terraDrawSketchToolCapabilities", "workflow.submit"], ['TypeScript'], {}),
+    ("offline-replica-sync", SDK_REPO, "edit", "Offline Replica & Sync", "Honolulu field-inspection offline workflow with manifest generation, queued local edits, and three-way conflict resolution.", ["createOfflineRegionManifest", "<honua-indicator>"], ['TypeScript'], {}),
 
     ("spatial-analytics-workbench", SDK_REPO, "analysis", "Linked spatial analysis workbench", "Explain, accept, execute: one query plan links the area, the filter, the map, the table and the chart.", ["createExplorationContext", "connectView", "setAggregation", "setFilter", "selectLinkedViewQueryProjection", "explainQuery"], ['TypeScript'], {}),
     ("maui-workbench", SAMPLES_REPO, "analysis", "Maui linked analysis workbench", "Parcel and fictional 311 layers share one filter registry across the map, table and status chart, with bounded exports.", ["connect", "createFilterRegistry", "projectFilterRegistryToQuery", "compileOgcApiFeaturesQuery", "createEditSketchWorkflow"], ['TypeScript'], {}),
     ("realtime-incident-dashboard", SDK_REPO, "analysis", "Realtime incident dashboard", "Uses the server stream when advertised, else a visible read-only replay; map, filters, queue and metrics stay linked.", ["createHonuaServerRealtimeSubscription", "createRealtimeFeatureStore", "bindFilterControlsToExploration", "syncMapLayerFilterToExploration", "uniqueValueRenderer"], ['TypeScript'], {}),
+    ("h3-gp-analytics", SDK_REPO, "analysis", "H3 & Ocean Analytics Explorer", "Interactive Mamala Bay hex-grid thermal visualization with depth slices, preset toggles, and analytics widgets.", ["<honua-indicator>", "<honua-chart>", "mountHonuaMapControls"], ['TypeScript'], {}),
+    ("routing-isochrones", SDK_REPO, "analysis", "Routing & Service-Area Isochrones", "Oʻahu emergency-response routing with ranked nearby stations, turn-by-turn directions, and 5-, 10-, and 15-minute isochrone rings.", ["RoutingProvider", "<honua-nearby>", "<honua-directions>"], ['TypeScript'], {}),
 
     ("gp-local-dev", SAMPLES_REPO, "gp", "Local geoprocessing with the Python SDK", "Submit and verify a 500 m planar buffer with the published Python SDK.", ["honua_sdk.HonuaClient", "client.geoprocessing()"], ['Python'], {}),
     ("gp-process-templates", SAMPLES_REPO, "gp", "GP process templates", "Executable evidence for the Python and .NET process templates against the custom-code contract.", ["custom-code worker contract"], ['Python', '.NET'], {}),
@@ -236,7 +243,7 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--root", required=True, help="Workspace containing honua-sdk-js, honua-samples and honua-server")
     parser.add_argument("--output", required=True, help="Destination JSON snapshot")
-    parser.add_argument("--sdk-ref", default="origin/trunk", help="honua-sdk-js revision, e.g. the release tag js-sdk-v0.4.0")
+    parser.add_argument("--sdk-ref", default="origin/trunk", help="honua-sdk-js revision, e.g. the release tag js-sdk-v0.8.0")
     parser.add_argument("--samples-ref", default="origin/trunk", help="honua-samples revision, e.g. a pushed commit that changes sample READMEs")
     args = parser.parse_args()
     sdk_repo, samples_repo = (os.path.join(args.root, REPOS[k][0]) for k in (SDK_REPO, SAMPLES_REPO))
