@@ -85,7 +85,7 @@ hosting artifact. The normal build still writes the live application to `dist/`.
 | File | Job |
 | --- | --- |
 | `src/data.ts` | `connect()` discovers each FeatureServer layer with a client whose `fetchFn` is the request logger. `client.queryFeatures` then runs the TMK lookup (`where=tmk_txt='<9 digits>'`), the point identify for a map click or a geocoded address, and the zoning and flood candidate queries, sent as `POST` with the parcel polygon as `geometry`. |
-| `src/overlap.ts` | Converts the Esri JSON answers to GeoJSON, groups polygons by `zone_code` / `fld_zone`, merges each group with `union`, clips it to the parcel with `intersect` and measures it with `area` (geodesic m²), all from `@honua/sdk-js/geometry`. |
+| `src/overlap.ts` | Converts the GeoServices JSON answers to GeoJSON, groups polygons by `zone_code` / `fld_zone`, merges each group with `union`, clips it to the parcel with `intersect` and measures it with `area` (geodesic m²), all from `@honua/sdk-js/geometry`. |
 | `src/map.ts` | MapLibre draws the server's Protomaps basemap and the parcel outlines from the static PMTiles archive `maui-parcels-static`, mounted with `registerPmtilesSource` from `@honua/sdk-js/cloud-native` and the `pmtiles` protocol. The selected parcel is a filter on those tiles. |
 | `src/buildings.ts` | The 2D/3D control uses the published SDK's `scene-workspace` extrusion adapter and Overture building PMTiles on the same server. |
 | `src/tmk.ts` | TMK input: spaces, `-`, `:` and `.` are stripped and only `^[0-9]{9}$` is accepted, so `2-1-5-010:077` searches `215010077`. Anything else shows "Not a valid TMK" and sends no request. |

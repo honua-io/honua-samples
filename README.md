@@ -29,7 +29,7 @@ Rules:
 - **Manifests are validated in CI** against the canonical capability key list published by honua-server — unknown keys fail the build.
 - **Active samples run headless in CI** against the composed 2026.1 candidate with licensing disabled. Run results are published as evidence. Draft authoring and operator samples have the separate checks listed below.
 - **Active gallery samples consume published packages** (npm/NuGet/PyPI). Draft extension examples may consume the exact public SDK source revision in `config/server-sdk.v1.json` until those contracts are published; the checkout stays under ignored `artifacts/`. Product source is not vendored into samples. Getting-started blocks do not use a shell HTTP client or a dev-edition grant. The separately tested local GP walkthrough documents its Development-only configuration.
-- Samples that demonstrate Esri-client compatibility point at the same endpoints ArcGIS clients use, unchanged.
+- Samples that demonstrate GeoServices REST compatibility use the same endpoints that existing GeoServices clients use, unchanged.
 - **Capabilities are never padded with zero-sample entries** in the coverage snapshot (below) — a capability with no covering sample is simply absent, so the honua-evidence matrix renders that honestly as a gap.
 
 ## Standalone and authoring samples

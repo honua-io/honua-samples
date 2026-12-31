@@ -886,8 +886,8 @@ const STATE_LOCAL_JOURNEYS = [
   {
     path: "./state-local/switching/",
     eyebrow: "Migration guide",
-    title: "Switching from ArcGIS",
-    summary: "How each ArcGIS product maps to Honua, and the migration path that keeps existing clients working.",
+    title: "Switching to Honua",
+    summary: "What Honua does for each part of a GIS platform, and a migration path that keeps existing clients working.",
   },
 ];
 

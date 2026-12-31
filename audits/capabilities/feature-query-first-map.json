@@ -19,7 +19,7 @@
       "Feature editing",
       "OData spatial/write equivalence",
       "CLI query command",
-      "External Esri proof as Honua server proof"
+      "External GeoServices proof as Honua server proof"
     ],
     "publicClaims": [
       {
@@ -254,7 +254,7 @@
           "value": "946144a5929246c2b4eb29881ea05dd37c9711a5"
         },
         "semanticAssertions": [
-          "External Esri FeatureServer query executed with @honua/sdk-js 0.1.4-beta.0 at SDK commit 79127ec58e7397c5615eb4682a7314232e43048f.",
+          "External FeatureServer query executed with @honua/sdk-js 0.1.4-beta.0 at SDK commit 79127ec58e7397c5615eb4682a7314232e43048f.",
           "Plan fingerprint and artifact SHA-256 values are retained.",
           "This does not prove a Honua candidate image."
         ]
