@@ -26,7 +26,7 @@ export interface Parcel {
   readonly qpubLink: unknown;
   /** WGS84 GeoJSON for overlap math and fitting the map. */
   readonly geometry: GeoJsonGeometry;
-  /** The Esri JSON rings, sent back as the candidate-query polygon. */
+  /** The GeoServices JSON rings, sent back as the candidate-query polygon. */
   readonly rings: number[][][];
 }
 
@@ -88,9 +88,9 @@ export function layer(url: string): Promise<LayerHandle> {
 
 function toParcel(feature: { attributes: Record<string, unknown>; geometry?: unknown }, idField: string): Parcel {
   const attributes = feature.attributes;
-  const esri = feature.geometry as { rings?: number[][][] } | null | undefined;
-  const geometry = geoServicesGeometryToGeoJSON(esri as Record<string, unknown> | null);
-  if (!esri?.rings?.length || !geometry) throw new Error("The parcel layer returned a parcel without a polygon.");
+  const source = feature.geometry as { rings?: number[][][] } | null | undefined;
+  const geometry = geoServicesGeometryToGeoJSON(source as Record<string, unknown> | null);
+  if (!source?.rings?.length || !geometry) throw new Error("The parcel layer returned a parcel without a polygon.");
   const tmk = attributes["tmk_txt"];
   if (typeof tmk !== "string" || !tmk.trim()) throw new Error("The parcel has no source TMK; County permit lookup is unavailable.");
   const number = (value: unknown) => (typeof value === "number" && Number.isFinite(value) ? value : null);
@@ -101,7 +101,7 @@ function toParcel(feature: { attributes: Record<string, unknown>; geometry?: unk
     taxAcres: number(attributes["taxacres"]),
     qpubLink: attributes["qpub_link"],
     geometry,
-    rings: esri.rings,
+    rings: source.rings,
   };
 }
 
@@ -206,7 +206,7 @@ let providerCheck: Promise<string> | undefined;
 
 // The approved geocoder is OpenStreetMap data through Nominatim, credited on
 // the page (design R17). The server reports its provider; any other provider
-// (for example Amazon Location or Esri) is refused before an address is sent.
+// (for example a commercial geocoder) is refused before an address is sent.
 const OSM_PROVIDER = /nominatim|openstreetmap|\bosm\b/iu;
 
 function fetchWithSignal(signal?: AbortSignal): typeof fetch {

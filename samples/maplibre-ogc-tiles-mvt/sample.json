@@ -1,7 +1,7 @@
 {
   "id": "maplibre-ogc-tiles-mvt",
   "title": "OGC API Tiles vector tiles in MapLibre GL JS",
-  "description": "One HTML file reads a collection's OGC API Tiles tileset metadata and draws its Mapbox Vector Tiles in MapLibre GL JS, extruded by building height.",
+  "description": "One HTML file reads a collection's OGC API Tiles tileset metadata and draws its vector tiles (MVT) in MapLibre GL JS, extruded by building height.",
   "contentKind": "example",
   "learning": {
     "goal": "build-map",

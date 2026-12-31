@@ -138,7 +138,7 @@
       const tileset = await tilesetRequest;
       if (tileset.dataType && tileset.dataType !== "vector") throw new Error(`Tileset dataType is ${tileset.dataType}, not vector.`);
       const item = tileset.links?.find((link) => link.rel === "item" && link.type === "application/vnd.mapbox-vector-tile");
-      if (!item) throw new Error("The tileset advertises no Mapbox Vector Tile link.");
+      if (!item) throw new Error("The tileset advertises no vector tile (MVT) link.");
       // The advertised template uses OGC variable names; MapLibre wants {z}/{y}/{x}.
       // Requests go to baseUrl even if the server advertised another host name.
       const template = item.href

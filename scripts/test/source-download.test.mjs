@@ -22,7 +22,7 @@ test('retries a transient HTTP 500 page and returns the later success', async ()
   assert.equal(calls.length, 2);
 });
 
-test('retries an ArcGIS error body reported with HTTP 200', async () => {
+test('retries a GeoServices error body reported with HTTP 200', async () => {
   const calls = serve([200, { error: { code: 500, message: 'Error performing query operation' } }], [200, { count: 3 }]);
   assert.deepEqual(await fetchJson('https://source.test/query', 1_000, noWait), { count: 3 });
   assert.equal(calls.length, 2);
@@ -53,7 +53,7 @@ test('does not retry a client error', async () => {
   assert.equal(notFound.length, 1);
 });
 
-test('returns a non-transient ArcGIS error body without retrying', async () => {
+test('returns a non-transient GeoServices error body without retrying', async () => {
   const invalid = serve([200, { error: { code: 400, message: 'Invalid query' } }]);
   assert.deepEqual(await fetchJson('https://source.test/query', 1_000, noWait), { error: { code: 400, message: 'Invalid query' } });
   assert.equal(invalid.length, 1);

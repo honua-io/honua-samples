@@ -33,7 +33,7 @@ export async function download(url, timeout = defaultTimeout, options) {
   return withRetry(() => downloadOnce(url, timeout), options);
 }
 
-// ArcGIS servers report transient query failures as HTTP 200 with {"error":{"code":500}}.
+// GeoServices REST servers report transient query failures as HTTP 200 with {"error":{"code":500}}.
 export async function fetchJson(url, timeout, options) {
   return withRetry(async () => {
     const data = JSON.parse((await downloadOnce(url, timeout ?? defaultTimeout)).toString());
